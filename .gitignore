@@ -6,8 +6,9 @@ local.properties
 cmake-build-*/
 *.iml
 app/build/
-libghostlock.so
-libextract.so
+# JNI payloads are generated under build/jniLibs. The old in-tree directory is kept
+# ignored so a stale checkout cannot look like a source change.
+/app/src/main/jniLibs/
 build/
 /.build/
 .DS_Store

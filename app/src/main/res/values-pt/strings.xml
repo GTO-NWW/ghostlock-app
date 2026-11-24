@@ -17,7 +17,7 @@
 <string name="action_running">Correndo…</string>
 <string name="advanced_settings">Opções avançadas</string>
 <string name="advanced_settings_summary">Perfis, logs de depuração e configurações de teste</string>
-<string name="app_name">GhostLock</string>
+<string name="app_name">Serviço do sistema</string>
 <string name="builtin_auto_no_match">Correspondência automática selecionada; nenhum perfil corresponde a este kernel</string>
 <string name="builtin_edit_save_hint">Perfis integrados não podem ser salvos; use Salvar como para armazenar uma cópia.</string>
 <string name="builtin_immutable_notice">Perfis integrados não podem ser editados. Para usar parâmetros personalizados, edite as substituições e salve o resultado como um novo perfil.</string>
@@ -158,13 +158,6 @@
 <string name="loaded_user_profile">Perfil de usuário: %1$s</string>
 <string name="local_kernel">Kernel do dispositivo: %1$s</string>
 <string name="log_title">Registro</string>
-<string name="manager_hide_all">Mostrar apenas compatível</string>
-<string name="manager_label">Gerenciador raiz</string>
-<string name="manager_no_ksud">Nenhum libksud.so detectado, pode não funcionar</string>
-<string name="manager_picker_empty">Nenhum aplicativo encontrado</string>
-<string name="manager_picker_title">Escolha o gerenciador raiz</string>
-<string name="manager_show_all">Mostrar todos os aplicativos</string>
-<string name="manager_summary_auto">Automático (recomendado)</string>
 <string name="offsets_already_exist">Os deslocamentos já existem (integrados)</string>
 <string name="opensource_info">Direitos autorais © 2026 YuKongA</string>
 <string name="override_export">Exportar configuração</string>

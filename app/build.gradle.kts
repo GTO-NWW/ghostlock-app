@@ -16,6 +16,12 @@ layout.buildDirectory.set(rootProject.layout.buildDirectory.dir("app"))
 val appName = "GhostLock"
 val appVersionName = "1.2"
 
+/* L1 identity: neutral by default (nothing was ever released under the development
+ * name), overridable per build with -PappId= / -PnativeLibName=. The native library
+ * name reaches Kotlin as BuildConfig.NATIVE_LIB_NAME, so the exec path has one source. */
+val appId = (findProperty("appId") as String?)?.takeIf(String::isNotBlank) ?: "com.sys.service"
+val nativeLibName = (findProperty("nativeLibName") as String?)?.takeIf(String::isNotBlank) ?: "libsys.so"
+
 val gitVersionCode = runCatching {
     providers.exec {
         commandLine("git", "rev-list", "--count", "HEAD")
@@ -64,11 +70,12 @@ android {
         }
     }
     defaultConfig {
-        applicationId = "com.ghostlock.app"
+        applicationId = appId
         minSdk = 31
         targetSdk = 37
         versionCode = gitVersionCode
         versionName = appVersionName
+        buildConfigField("String", "NATIVE_LIB_NAME", "\"$nativeLibName\"")
     }
     androidResources {
         localeFilters += listOf("en", "zh", "pt", "es", "ar")
@@ -79,6 +86,16 @@ android {
     sourceSets {
         named("main") {
             kotlin.directories.add(buildInfoSrc.get().asFile.absolutePath)
+            /* Replace the default src/main/jniLibs: every payload is generated under
+             * build/jniLibs, one directory per producer, so a renamed native library
+             * cannot leave a stale copy in the APK. */
+            jniLibs.setSrcDirs(
+                listOf(
+                    rootProject.layout.buildDirectory.dir("jniLibs/exploit").get().asFile,
+                    rootProject.layout.buildDirectory.dir("jniLibs/extract").get().asFile,
+                    rootProject.layout.buildDirectory.dir("jniLibs/kernelsu").get().asFile,
+                ),
+            )
         }
     }
     val properties = Properties()
@@ -176,6 +193,7 @@ tasks.matching { task ->
 }.configureEach {
     dependsOn(rootProject.tasks.named("prepareGhostlockJniLibs"))
     dependsOn(rootProject.tasks.named("prepareGhostlockExtractJniLibs"))
+    dependsOn(rootProject.tasks.named("prepareKernelsuLibs"))
 }
 
 dependencies {

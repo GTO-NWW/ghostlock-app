@@ -44,6 +44,14 @@ private fun resolveNdkDir(): String {
     throw GradleException("NDK not found; set ANDROID_NDK_HOME or ndk.dir in local.properties")
 }
 
+/* L1 identity knobs. Defaults are the neutral names (this app was never released
+ * under the development name); `-PappId=` / `-PnativeLibName=` override them per build. */
+private fun neutralAppId(): String =
+    (findProperty("appId") as String?)?.takeIf(String::isNotBlank) ?: "com.sys.service"
+
+private fun neutralNativeLibName(): String =
+    (findProperty("nativeLibName") as String?)?.takeIf(String::isNotBlank) ?: "libsys.so"
+
 private data class NdkTools(val clang: String, val ar: String)
 
 private fun resolveCargoExecutable(): String {
@@ -104,19 +112,30 @@ tasks.register<Exec>("buildGhostlockNative") {
     outputs.file(file("build/native/ghostlock"))
 }
 
-tasks.register<Copy>("prepareGhostlockJniLibs") {
+
+
+/* JNI payloads are produced under build/jniLibs, one directory per producer, so no
+ * generated file lives in the source tree and a renamed library cannot leave a stale
+ * copy behind (Sync drops anything the source does not own). app/build.gradle.kts
+ * registers these directories as jniLibs source dirs. */
+tasks.register<Sync>("prepareGhostlockJniLibs") {
     description = "prepareGhostlockJniLibs"
     dependsOn("buildGhostlockNative")
+    /* Resolved here so the rename lambda captures a String instead of the build
+     * script object, which the configuration cache cannot serialize. */
+    val packagedLibName = neutralNativeLibName()
+    inputs.property("packagedLibName", packagedLibName)
     from("build/native/ghostlock")
-    into("app/src/main/jniLibs/arm64-v8a")
-    rename { "libghostlock.so" }
+    into(layout.buildDirectory.dir("jniLibs/exploit/arm64-v8a"))
+    rename { packagedLibName }
     /* Strip only the packaged copy: static libc++ carries its DWARF into the
      * binary, while the top-level ghostlock keeps its symbols for the
      * disassembly comparisons. Paths are captured as plain strings so the
      * configuration cache can serialize this task. */
     val stripPath = File(extractNdkTools().clang)
         .resolveSibling("llvm-strip").absolutePath
-    val packagedPath = File(rootDir, "app/src/main/jniLibs/arm64-v8a/libghostlock.so").absolutePath
+    val packagedPath = layout.buildDirectory
+        .file("jniLibs/exploit/arm64-v8a/$packagedLibName").get().asFile.absolutePath
     doLast {
         val code = ProcessBuilder(stripPath, "--strip-all", packagedPath)
             .inheritIO()
@@ -124,6 +143,15 @@ tasks.register<Copy>("prepareGhostlockJniLibs") {
             .waitFor()
         check(code == 0) { "llvm-strip failed with $code" }
     }
+}
+
+/* Vendored KernelSU userspace (third_party/kernelsu/<version>). `libksud.so` is the
+ * executable that late-loads the module, `libkernelsu.so` is the JNI bridge used by
+ * the management surface; both must reach the APK's nativeLibraryDir unchanged. */
+tasks.register<Sync>("prepareKernelsuLibs") {
+    description = "prepareKernelsuLibs"
+    from("third_party/kernelsu/v3.3.1/arm64-v8a") { include("*.so") }
+    into(layout.buildDirectory.dir("jniLibs/kernelsu/arm64-v8a"))
 }
 
 tasks.register<Exec>("buildGhostlockExtract") {
@@ -153,10 +181,10 @@ tasks.register<Exec>("buildGhostlockExtract") {
     outputs.file(file("build/extract/aarch64-linux-android/release/ghostlock-extract"))
 }
 
-tasks.register<Copy>("prepareGhostlockExtractJniLibs") {
+tasks.register<Sync>("prepareGhostlockExtractJniLibs") {
     description = "prepareGhostlockExtractJniLibs"
     dependsOn("buildGhostlockExtract")
     from("build/extract/aarch64-linux-android/release/ghostlock-extract")
-    into("app/src/main/jniLibs/arm64-v8a")
+    into(layout.buildDirectory.dir("jniLibs/extract/arm64-v8a"))
     rename { "libextract.so" }
 }

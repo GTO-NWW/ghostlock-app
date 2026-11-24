@@ -9,7 +9,6 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import com.ghostlock.app.BuildConfig
 import com.ghostlock.app.BuildInfo
-import com.ghostlock.app.data.ManagerScanner
 import com.ghostlock.app.domain.model.CpuPair
 import com.ghostlock.app.domain.model.DebugSettings
 import com.ghostlock.app.domain.model.KernelSnapshot
@@ -44,6 +43,9 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
         const val UserProfilesDirectoryName = "user_profiles"
         const val EditSessionPreferences = "ghostlock_edit_session"
         const val ExtractBinaryName = "libextract.so"
+
+        /* Vendored KernelSU userspace CLI; packaged with the exploit runtime. */
+        const val KsudFileName = "libksud.so"
         const val DefaultDebugLocation = "Download/ghostlock-debug-log"
         const val PrefForceAttackTest = "force_attack_test"
         const val PrefDebugExportEnabled = "debug_export_enabled"
@@ -200,20 +202,6 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
             }
         if (enabled) shizukuRunner.requestPermission()
     }
-
-    override fun selectedManagerPackage(): String? =
-        preferences.getString(ManagerScanner.PREF_KEY, null)?.takeIf { it.isNotBlank() }
-
-    override fun setSelectedManagerPackage(pkg: String?) {
-        preferences.edit { putString(ManagerScanner.PREF_KEY, pkg) }
-    }
-
-    override suspend fun installedManagers(): List<ManagerScanner.Candidate> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                ManagerScanner.scan(appContext.packageManager, appContext.packageName)
-            }.getOrDefault(emptyList())
-        }
 
     override fun profileController(): ProfileConfigController = profileController
 
@@ -408,7 +396,7 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
 
     override suspend fun runExploit(pair: CpuPair, onLog: (String) -> Unit): Int =
         withDebugAttackLog("direct", onLog) { archivedLog, debugDir, writeSidecar ->
-            runExploitBinary(pair, "libghostlock.so", archivedLog, debugDir, writeSidecar)
+            runExploitBinary(pair, BuildConfig.NATIVE_LIB_NAME, archivedLog, debugDir, writeSidecar)
         }
 
     override suspend fun runExploitWithShizuku(pair: CpuPair, onLog: (String) -> Unit): Int {
@@ -448,7 +436,7 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
                     resetRunState()
                     shizukuRunner.run(
                         pair, safeModeEnabled, forceAttackTest, profileBlob, debugDir,
-                        selectedManagerPackage(), archivedLog,
+                        archivedLog,
                     ) { step, status ->
                         if (status == "disabled") clearRunState() else applyRunStatus(step, status)
                     }
@@ -1032,16 +1020,11 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
 
     private fun firstValidProperty(vararg keys: String): String? = keys.asSequence().firstNotNullOfOrNull { validDeviceName(systemProperty(it)) }
 
-    /** First ksud binary in resolvePackages order, or null. */
+    /** The vendored ksud in this app's own nativeLibraryDir, or null. */
     private fun resolveKsudPath(onLog: (String) -> Unit): File? {
-        val packages = ManagerScanner.resolvePackages(selectedManagerPackage())
-        for (packageName in packages) {
-            val source = runCatching {
-                File(appContext.packageManager.getApplicationInfo(packageName, 0).nativeLibraryDir, "libksud.so")
-            }.getOrNull()?.takeIf { it.isFile } ?: continue
-            return source
-        }
-        onLog("<k> no manager app with libksud.so found")
+        val source = File(appContext.applicationInfo.nativeLibraryDir, KsudFileName)
+        if (source.isFile) return source
+        onLog("<k> missing $KsudFileName in ${appContext.applicationInfo.nativeLibraryDir}")
         return null
     }
 

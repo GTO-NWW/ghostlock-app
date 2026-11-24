@@ -7,6 +7,10 @@
 
 namespace ghostlock::kernel {
     inline constexpr unsigned PAGE_SHIFT = 12;
+
+    #ifdef PAGE_SIZE
+    #undef PAGE_SIZE
+    #endif
     inline constexpr unsigned long PAGE_SIZE = 1UL << PAGE_SHIFT;
     inline constexpr unsigned KS_PAGE_SIZE = 4096;
     inline constexpr unsigned long long KS_PAGE_MASK = 0xfffULL;

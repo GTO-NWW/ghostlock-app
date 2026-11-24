@@ -3,7 +3,7 @@ package com.ghostlock.app.shizuku
 import android.content.Context
 import android.os.Process
 import androidx.annotation.Keep
-import com.ghostlock.app.data.ManagerScanner
+import com.ghostlock.app.BuildConfig
 import com.ghostlock.app.data.NativeProfileDocument
 import java.io.File
 import java.io.RandomAccessFile
@@ -26,18 +26,6 @@ class GhostlockUserService(private val context: Context) : IGhostlockUserService
         forceAttack: Boolean,
         profileBlob: ByteArray,
         debugDir: String?,
-        callback: IGhostlockCallback,
-        statusCallback: IGhostlockStatusCallback,
-    ) = runExploitAsManager(primaryCpu, consumerCpu, safeMode, forceAttack, profileBlob, debugDir, null, callback, statusCallback)
-
-    override fun runExploitAsManager(
-        primaryCpu: Int,
-        consumerCpu: Int,
-        safeMode: Boolean,
-        forceAttack: Boolean,
-        profileBlob: ByteArray,
-        debugDir: String?,
-        managerPackage: String?,
         callback: IGhostlockCallback,
         statusCallback: IGhostlockStatusCallback,
     ) {
@@ -64,7 +52,7 @@ class GhostlockUserService(private val context: Context) : IGhostlockUserService
                     callback.onLog("<s> kernel does not require Shizuku; running on user request")
                 }
 
-                val binary = File(context.applicationInfo.nativeLibraryDir, "libghostlock.so")
+                val binary = File(context.applicationInfo.nativeLibraryDir, BuildConfig.NATIVE_LIB_NAME)
                 require(binary.isFile) { "missing GhostLock binary: ${binary.absolutePath}" }
 
                 val workDir = File("/data/local/tmp/ghostlock-app").apply {
@@ -72,17 +60,10 @@ class GhostlockUserService(private val context: Context) : IGhostlockUserService
                 }
                 callback.onLog("<s> Shizuku ready: uid=${Process.myUid()} Seccomp=0")
                 callback.onLog("<s> kernel: $release")
-                // Same resolution as the direct path: chosen manager first,
-                // then the built-ins. Native gets the path via GHOSTLOCK_KSUD.
-                val pm = context.packageManager
-                val ksudPath = ManagerScanner.resolvePackages(managerPackage)
-                    .asSequence()
-                    .map { pkg ->
-                        runCatching {
-                            File(pm.getApplicationInfo(pkg, 0).nativeLibraryDir, "libksud.so")
-                        }.getOrNull()?.takeIf { it.isFile }
-                    }
-                    .firstOrNull { it != null }
+                // Same resolution as the direct path: the vendored ksud in this
+                // app's own nativeLibraryDir. Native gets the path via GHOSTLOCK_KSUD.
+                val ksudPath = File(context.applicationInfo.nativeLibraryDir, "libksud.so")
+                    .takeIf { it.isFile }
                 ksudPath?.let { callback.onLog("<s> ksud resolved: ${it.absolutePath}") }
                 val nativeLog = File(workDir, ".ghostlock_native.log")
                 // U01-S14: per-run KernelSU log so a previous run's markers can

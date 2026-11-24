@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">GhostLock</string>
+    <string name="app_name">Servicio del sistema</string>
     <string name="action_run">Ejecutar</string>
     <string name="action_running">Ejecutando…</string>
     <string name="advanced_settings">Opciones avanzadas</string>
@@ -89,13 +89,6 @@
     <string name="shizuku_status_permission_required">Concede acceso a Shizuku cuando se te pida</string>
     <string name="shizuku_status_ready">Shizuku listo</string>
     <string name="shizuku_status_checking">Comprobando el estado de Shizuku</string>
-    <string name="manager_label">Gestor de root</string>
-    <string name="manager_summary_auto">Automático (recomendado)</string>
-    <string name="manager_picker_title">Elegir gestor de root</string>
-    <string name="manager_picker_empty">No se han encontrado apps</string>
-    <string name="manager_no_ksud">No se ha detectado libksud.so; puede que no funcione</string>
-    <string name="manager_show_all">Mostrar todas las apps</string>
-    <string name="manager_hide_all">Mostrar solo las compatibles</string>
     <string name="w3_shizuku_hint_title">¿Activar Shizuku?</string>
     <string name="w3_shizuku_hint_message">La última ejecución falló en la fase W3 de bypass de seccomp. Si ejecutas mediante Shizuku (uid de shell, sin seccomp), esa fase se omite.</string>
     <string name="w3_shizuku_hint_enable">Activar</string>

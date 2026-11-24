@@ -3,16 +3,10 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- Only Shizuku is looked up by package name (version line in the status card).
+         The root manager is this app itself, so no other package is queried. -->
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
-        <package android:name="me.weishu.kernelsu.pr" />
-        <package android:name="me.weishu.kernelsu" />
-        <package android:name="com.sukisu.ultra.pr" />
-        <package android:name="com.sukisu.ultra" />
-        <package android:name="com.resukisu.resukisu" />
-        <package android:name="org.bakasu.bakasu" />
-        <package android:name="com.kowx712.supermanager" />
     </queries>
     <application
         android:name=".GhostlockApplication"
