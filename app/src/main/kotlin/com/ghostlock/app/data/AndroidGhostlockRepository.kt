@@ -30,6 +30,8 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.charset.StandardCharsets
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
@@ -38,15 +40,18 @@ import java.util.concurrent.atomic.AtomicReference
 /** Android implementation of the domain repository. All platform I/O lives here. */
 class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
     private companion object {
+        /* Preference file name; keeps the app-private XML free of the old
+         * brand so a root shell cannot name the tool from /data/data. */
+        const val PrefsFileName = "sys_prefs"
         const val OffsetsFileName = "offsets.conf"
         const val LegacyOffsetsFileName = "offsets.json"
         const val UserProfilesDirectoryName = "user_profiles"
-        const val EditSessionPreferences = "ghostlock_edit_session"
+        const val EditSessionPreferences = "sys_edit_session"
         const val ExtractBinaryName = "libextract.so"
 
         /* Vendored KernelSU userspace CLI; packaged with the exploit runtime. */
         const val KsudFileName = "libksud.so"
-        const val DefaultDebugLocation = "Download/ghostlock-debug-log"
+        const val DefaultDebugLocation = "Download/sys-debug"
         const val PrefForceAttackTest = "force_attack_test"
         const val PrefDebugExportEnabled = "debug_export_enabled"
         const val PrefDebugExportLocation = "debug_export_location"
@@ -54,18 +59,27 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
         const val PrefDebugProfileOverrides = "debug_profile_overrides"
 
         /* U01-S14: per-run KernelSU log name; the resolved path travels to
-         * the native process via GHOSTLOCK_KSU_LOG. */
-        fun ksuLogName(runStamp: Long) = "ghostlock-ksu-$runStamp.log"
+         * the native process via SYS_KSU_LOG. */
+        const val KsuLogPrefix = "sys-ksu-"
+        /* Fallback kernel-dump directory the root script uses when
+         * /storage/emulated/0 is not writable (uid 0 keeps the app's
+         * SELinux label), adopted into the debug folder on launch. */
+        const val FallbackDumpDirectory = "sys-dump"
+        /* A root script that was killed before writing its verdict leaves a
+         * per-run log nobody can classify. Keep the tail anyway once it is this
+         * old, otherwise the next run's cleanup silently loses it. */
+        const val StaleRunLogAgeMs = 10L * 60L * 1000L
+        fun ksuLogName(runStamp: Long) = "$KsuLogPrefix$runStamp.log"
 
         /* Every run's stdout/stderr is redirected here (export or not), so the
          * previous run can be inspected on the next start-up. */
-        const val NativeLogFileName = ".ghostlock_native.log"
+        const val NativeLogFileName = "sys_native.log"
 
         /* Attack step status persisted by the app. The native process reports
          * each step on stdout and waits for an ACK on stdin; the app owns the
          * file so a kernel panic still leaves the last in_progress step for the
          * next launch to read. HOCON/JSON. */
-        const val RunStateFileName = ".ghostlock_run_state.json"
+        const val RunStateFileName = "sys_run_state.json"
         const val StatusMarker = "\u001eGLK_STATUS"
         const val StatusAck = "\u001eGLK_STATUS_ACK\n"
         const val StatusDisabled = "\u001eGLK_STATUS_DISABLED"
@@ -74,7 +88,7 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
     private val appContext = context.applicationContext
     private val filesDir: File = appContext.filesDir
     private val preferences get() =
-        appContext.getSharedPreferences("ghostlock_prefs", Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PrefsFileName, Context.MODE_PRIVATE)
     private val offsetsFile get() = File(filesDir, OffsetsFileName)
     private val builtinProfiles = BuiltinProfileCatalog(appContext)
     private val assetConfigLoader = AssetConfigLoader(appContext)
@@ -178,7 +192,7 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
     override fun selectCpuPair(index: Int) {
         if (index !in cpuPairs.indices) return
         selectedCpuPair = index
-        appContext.getSharedPreferences("ghostlock_prefs", Context.MODE_PRIVATE).edit {
+        appContext.getSharedPreferences(PrefsFileName, Context.MODE_PRIVATE).edit {
                 putString("cpu_pair", cpuPairs[index].toString())
             }
     }
@@ -195,7 +209,7 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
     override fun setShizukuEnabled(enabled: Boolean) {
         shizukuEnabled = enabled
         shizukuPreferenceSet = true
-        appContext.getSharedPreferences("ghostlock_prefs", Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PrefsFileName, Context.MODE_PRIVATE)
             .edit {
                 putBoolean("shizuku_enabled", enabled)
                 putBoolean("shizuku_explicit", true)
@@ -356,7 +370,7 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
             onLog("<k> extract: $effectiveInput")
             val code = runProcess(
                 ProcessBuilder(listOf(binary.absolutePath) + args).directory(filesDir).redirectErrorStream(true).apply {
-                        environment()["GHOSTLOCK_HOME"] = filesDir.absolutePath
+                        environment()["SYS_HOME"] = filesDir.absolutePath
                         environment()["TMPDIR"] = filesDir.absolutePath
                         environment()["HOME"] = filesDir.absolutePath
                     },
@@ -506,6 +520,106 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
         }.getOrNull()
     }
 
+    /**
+     * ksud force-stops the manager (= this app) right after `late-load`, so a
+     * finished run can never archive its own tail. The root script survives
+     * (uid 0) and writes the verdict into the per-run KernelSU log, which this
+     * adopts on the next launch: copy it next to a folder of its own, report
+     * the verdict, then drop the orphan so it is not adopted twice.
+     */
+    override suspend fun adoptFinishedRunLogs(onLine: (String) -> Unit): Int = withContext(Dispatchers.IO) {
+        val settings = debugSettings()
+        val orphans = filesDir.listFiles { file ->
+            file.isFile && file.name.startsWith(KsuLogPrefix) && file.name.endsWith(".log")
+        }?.sortedBy { it.name } ?: return@withContext 0
+        var adopted = 0
+        val now = System.currentTimeMillis()
+        for (file in orphans) {
+            val text = runCatching { file.readText() }.getOrNull() ?: continue
+            val started = file.lastModified()
+            val verdict = RunLogTail.verdict(text)
+            val stale = now - started > StaleRunLogAgeMs
+            if (verdict == null && !stale) {
+                /* Still running, or killed so early that the script never wrote
+                 * anything: keep it and look again on the next foreground. */
+                onLine("<k> adoption: ${file.name} has no verdict yet")
+                continue
+            }
+            val summary = verdict?.let(RunLogTail::describe) ?: "no verdict"
+            onLine("<k> previous run finished after the manager restart: $summary")
+            var archived = !settings.exportEnabled
+            if (settings.exportEnabled) {
+                val archive = DebugAttackLog.open(
+                    appContext, "handoff", settings.exportLocation, at = started,
+                )
+                if (archive == null) {
+                    onLine("<k> adoption: cannot create an archive for ${file.name}")
+                } else {
+                    try {
+                        archive.append(
+                            "<k> GhostLock ${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE} " +
+                                "build ${BuildInfo.BUILD_TIME_LABEL}",
+                        )
+                        archive.append(
+                            "<k> recovered tail of ${file.name}, run started " +
+                                "${archiveStamp(started)} ($summary): ksud restarted the manager " +
+                                "with am force-stop and killed the run's process",
+                        )
+                        text.lineSequence().filter { it.isNotEmpty() }.forEach { archive.append(it) }
+                    } finally {
+                        archive.close()
+                    }
+                    archived = true
+                    onLine("<k> recovered log: ${archive.folderPath}/${archive.displayName}")
+                }
+            }
+            /* Only drop the orphan once its content is somewhere else. */
+            if (archived && runCatching { file.delete() }.getOrDefault(false)) adopted++
+        }
+        adoptFallbackDump(settings, onLine)
+        adopted
+    }
+
+    /**
+     * The root script writes the kernel dump into `$HOME_DIR/sys-dump` when the
+     * archive directory is not writable (uid 0 but the app's SELinux label).
+     * Single slot, so one adoption per launch; flattened into sidecars.
+     */
+    private fun adoptFallbackDump(settings: DebugSettings, onLine: (String) -> Unit) {
+        val dumpDir = File(filesDir, FallbackDumpDirectory)
+        if (!dumpDir.isDirectory) return
+        if (settings.exportEnabled) {
+            val archive = DebugAttackLog.open(
+                appContext, "dump", settings.exportLocation, at = dumpDir.lastModified(),
+            )
+            if (archive != null) {
+                var copied = 0
+                archive.append(
+                    "<k> GhostLock ${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE} " +
+                        "build ${BuildInfo.BUILD_TIME_LABEL}",
+                )
+                archive.append(
+                    "<k> kernel dump recovered, written ${archiveStamp(dumpDir.lastModified())}: " +
+                        "the root script could not write it into the run folder",
+                )
+                dumpDir.listFiles()?.filter { it.isFile }?.forEach { file ->
+                    if (archive.writeSidecar(file.name, file.readBytes())) copied++
+                }
+                dumpDir.resolve("pstore").listFiles()?.filter { it.isFile }?.forEach { file ->
+                    if (archive.writeSidecar("pstore-${file.name}", file.readBytes())) copied++
+                }
+                archive.close()
+                onLine("<k> recovered kernel dump: ${archive.folderPath} ($copied file(s))")
+            }
+        }
+        runCatching { dumpDir.deleteRecursively() }
+    }
+
+    /* Local time of the recovered run, so the archive header dates the run and
+     * not the adoption. */
+    private fun archiveStamp(stamp: Long): String =
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(stamp))
+
     private suspend fun withDebugAttackLog(
         entry: String,
         onLog: (String) -> Unit,
@@ -640,7 +754,7 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
             }
             val argv = mutableListOf(
                 binary.absolutePath,
-                "--ghostlock-app-call",
+                "--sys-app-call",
                 "--enable-status-record",
             )
             if (forceAttackTest) {
@@ -654,11 +768,14 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
                 .redirectErrorStream(true)
                 .redirectOutput(nativeLog)
                 .apply {
-                    environment()["GHOSTLOCK_HOME"] = workDir.absolutePath
+                    environment()["SYS_HOME"] = workDir.absolutePath
                     environment()["TMPDIR"] = workDir.absolutePath
                     environment()["HOME"] = workDir.absolutePath
-                    environment()["GHOSTLOCK_KSU_LOG"] = ksuLog.absolutePath
-                    if (ksud != null) environment()["GHOSTLOCK_KSUD"] = ksud.absolutePath
+                    environment()["SYS_KSU_LOG"] = ksuLog.absolutePath
+                    if (ksud != null) environment()["SYS_KSUD"] = ksud.absolutePath
+                    /* Manager identity: this app owns the loaded module, so the
+                     * root script passes this package to `ksud late-load`. */
+                    environment()["SYS_KSU_PACKAGE"] = appContext.packageName
                 }
             onLog("<b> starting native: ${binary.absolutePath}")
             resetRunState()
@@ -948,13 +1065,13 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
     }
 
     private fun restoreCpuPair() {
-        val saved = appContext.getSharedPreferences("ghostlock_prefs", Context.MODE_PRIVATE).getString("cpu_pair", null) ?: return
+        val saved = appContext.getSharedPreferences(PrefsFileName, Context.MODE_PRIVATE).getString("cpu_pair", null) ?: return
         val pair = saved.split(',').mapNotNull { it.trim().toIntOrNull() }
         if (pair.size == 2) cpuPairs.indexOf(CpuPair(pair[0], pair[1])).takeIf { it >= 0 }?.let { selectedCpuPair = it }
     }
 
     private fun restoreShizukuPreference() {
-        val prefs = appContext.getSharedPreferences("ghostlock_prefs", Context.MODE_PRIVATE)
+        val prefs = appContext.getSharedPreferences(PrefsFileName, Context.MODE_PRIVATE)
         shizukuPreferenceSet = prefs.getBoolean("shizuku_explicit", false)
         shizukuEnabled = prefs.getBoolean("shizuku_enabled", false)
     }

@@ -34,6 +34,7 @@ APK `me.weishu.kernelsu`, versionCode `32680`, sha256
 | What userspace does ksud install? | strings `/data/adb/ksu/...` | `/data/adb/ksu/bin/{ksud,busybox,bootctl,resetprop}`, `lib/libadbroot.so`, `log/`, `modules/`, `profile/`, plus `/data/adb/ksud.ko` |
 | What does the manager UI call? | `strings libkernelsu.so \| grep ^Java_` | 21 JNI functions on `me.weishu.kernelsu.Natives`: `isManager`, `isLkmMode`, `isLateLoadMode`, `isLkmBundled`, `getSuperuserCount`, `getAppProfile`/`setAppProfile`, `isSuEnabled`/`setSuEnabled`, `uidShouldUmount`, `getUserName`, … |
 | Is `QUERY_ALL_PACKAGES` needed to list root apps? | `aapt2 dump permissions <manager>.apk` | No. The upstream manager declares none, so the su list is built from kernel uids plus `PackageManager.getPackagesForUid` |
+| What happens to the manager app right after loading? | device logs `ghostlock-debug-log/20261129-194552` and `20261129-203220`, strings `Restarting KernelSU Manager `, `am` + `force-stop`, `/me.weishu.kernelsu.ui.MainActivity` | `late-load` restarts the manager unconditionally through the fixed component `<managerPackage>/me.weishu.kernelsu.ui.MainActivity`, preceded by `am force-stop <managerPackage>`. Without `--package-name` that is the pre-installed KernelSU app (the run "opens the original KernelSU"); with it, the restart force-stops *us* |
 
 Consequences for the plan:
 
@@ -45,6 +46,47 @@ Consequences for the plan:
 3. Loading is syscall-based, so the W3 seccomp clear is the hard prerequisite. GhostLock
    already reports that failure (`src/core/backend/cve_2026_43499_backend.cpp:334,539`).
 4. New userspace residue: `/data/adb/ksud.ko` and `/data/adb/ksu/**`, accepted under L3 scope.
+5. The manager restart names a hard-coded activity. Passing `--package-name` moves the
+   ownership to us but the activity suffix stays `me.weishu.kernelsu.ui.MainActivity`, so the
+   app declares an `activity-alias` of that name pointing at `.ui.MainActivity`. The alias is
+   a queryable `me.weishu.*` symbol in our own manifest, which L2 accepts; the byte-level
+   alternative (equal-length rewrite of the vendored string) stays available if it ever has to
+   go.
+
+### Manager restart: observed sequence
+
+```
+late-load --kmi android14-6.1                     (no --package-name)
+  └─ managerPkg = "me.weishu.kernelsu"            (build-time default)
+     load parameter ksu_debug_manager_appid = <that app's uid>
+     driver ready → am force-stop <managerPkg>
+                  → am start -n <managerPkg>/me.weishu.kernelsu.ui.MainActivity
+       └─ the pre-installed KernelSU UI comes to front and owns the su list
+```
+
+With `--package-name com.sys.service` (run `20261129-203220`) the same sequence applies to us,
+so the restart costs us the running process:
+
+| Observation | Meaning |
+|---|---|
+| `[ksu] [*] ksud=… manager=com.sys.service` then `late-load exit=0` | the argument is accepted; the module records our uid as the manager (test T1) |
+| the archived log stops at `temp su uid=0; watching kernelsu.ko`, no `[+] KernelSU module loaded` and no handoff-probe result | the restart force-stopped uid 10338, which kills both the app and the exec'd `libsys.so` child mid-handoff. The root script is uid 0 and survives, so it keeps writing the per-run ksu log after the app is gone |
+| no second `GhostLock … build` header in the folder | the relaunch is `am start` alone; the app does not re-run by itself |
+| a run that takes the "module already loaded" fast path never restarts anything | ksud is not invoked at all, so no `am force-stop`/`am start` happens. The `/proc/modules` check that selects that path is flaky (it fails under some enforce states), so the same build sometimes late-loads and restarts anyway |
+| the fast path's ksu log stops at `restoring enforcing`, without the `EXIT`-trap dump | the shell is killed or frozen right after `echo 1 > /sys/fs/selinux/enforce`; the trap never runs. The script now dumps before the marker, records `selinux tail: enforce=…` before it, and appends `script tail done` as a completion witness |
+
+Consequences to design for (risk R9):
+
+1. Handoff verification can never be reported by the native process. Either the root script
+   records the verdict on disk and the app adopts it after the restart, or the verdict is lost.
+   Implemented: `RunLogTail` + `GhostlockRepository.adoptFinishedRunLogs()` copy a finished
+   per-run ksu log into its own debug folder (`ghostlock-handoff-*.log`) and delete the orphan;
+   an unmarked log (run still going) is left alone.
+2. `.ghostlock_run_state.json` is *not* left stale: all seven steps are reported `completed`
+   before the backend reaches the handoff, so `RunStateCodec.parseStuckStep` stays null and no
+   "run interrupted" dialog appears.
+3. The per-run ksu log becomes an orphan: the next run creates a new one, so the final lines of
+   a finished run are never archived. Fixed by the adoption above.
 
 ## Approved decisions
 
@@ -195,13 +237,43 @@ closure.
 
 | File | Change | Reason |
 |---|---|---|
-| `src/core/session/runtime_paths.h`, `runtime_config.h/.cpp` | file and environment names derive from one short prefix; add the manager-package field; update defaults | L2 plus the new argument |
-| `src/core/attack/ops.cpp` | root script uses the new file names; drop the six `find /data/app` ksud branches; add `--package-name "$MANAGER"` to `late-load` | L2 plus decision 1 |
-| `src/core/main.cpp` | parse `--ksu-manager-package <pkg>` | new input |
-| `src/core/route/tcp_zerocopy_route.cpp` | neutral `memfd` name | L2 |
-| `src/core/kernel/target.h` | neutral `BUILD_VARIANT_LABEL` | L2 |
-| `data/AndroidGhostlockRepository.kt`, `domain/model/GhostlockModels.kt` | `ksuLogName`, `NativeLogFileName`, `DefaultDebugLocation`, environment keys, the new argument | L2 |
+| `src/core/session/runtime_paths.h`, `runtime_config.h/.cpp` | file and environment names derive from one short prefix; `ksu_manager_package` field read from `GHOSTLOCK_KSU_PACKAGE`; one shared `shell_single_quote_escape` also used by `ksud_path` | L2 plus the new argument |
+| `src/core/attack/ops.cpp` | root script uses the new file names; drop the six `find /data/app` ksud branches; `MANAGER='…'` plus `--package-name "$MANAGER"` on `late-load` (conditionally, so CLI runs keep upstream behaviour) | L2 plus decision 1 |
+| `app/src/main/AndroidManifest.xml` | `activity-alias` `me.weishu.kernelsu.ui.MainActivity` → `.ui.MainActivity` | B0 manager restart |
+| `src/core/route/tcp_zerocopy_route.cpp` | `memfd` name `sys-tcp` | L2 |
+| `src/core/kernel/target.h` | `BUILD_VARIANT_LABEL = sys_oplus` | L2 |
+| `src/core/session/victim_process.cpp` | victim thread name `sys_leaf_0123456` (PR_SET_NAME keeps 15) | L2 |
+| `src/core/main.cpp` | `--ghostlock-app-call` → `--sys-app-call` | L2, visible in `/proc/<pid>/cmdline` |
+| `data/AndroidGhostlockRepository.kt`, `shizuku/GhostlockUserService.kt`, `domain/model/GhostlockModels.kt` | `ksuLogName`, `NativeLogFileName`, `DefaultDebugLocation`, environment keys (both spawn paths pass `packageName`) | L2 |
 | `src/core/tests/runtime_paths_test.cpp`, `app/src/test/**` | fixed vectors follow the new names | tests track behaviour |
+
+Renamed values (the whole L2 surface, all now brand-free):
+
+| Surface | Before | After |
+|---|---|---|
+| root script | `.ghostlock_root.sh` | `sys_root.sh` |
+| per-run ksu log | `ghostlock-ksu-<stamp>.log` / `.ghostlock_ksu.log` | `sys-ksu-<stamp>.log` / `sys_ksu.log` |
+| iomem cache / policy tmp | `.ghostlock_iomem` / `.ghostlock_policy.XXXXXX` | `sys_iomem` / `sys_policy.XXXXXX` |
+| native stdout log | `.ghostlock_native.log` | `sys_native.log` |
+| run-state file | `.ghostlock_run_state.json` | `sys_run_state.json` |
+| debug directory | `Download/ghostlock-debug-log` | `Download/sys-debug` |
+| archive file names | `ghostlock-<entry>-<n>.log` | `sys-<entry>-<n>.log` |
+| preferences | `ghostlock_prefs`, `ghostlock_edit_session` | `sys_prefs`, `sys_edit_session` |
+| extractor temp | `ghostlock_ota_<name>.img` | `sys_ota_<name>.img` |
+| env vars | `GHOSTLOCK_HOME`, `GHOSTLOCK_KSU_LOG`, `GHOSTLOCK_KSUD`, `GHOSTLOCK_KSU_PACKAGE` | `SYS_HOME`, `SYS_KSU_LOG`, `SYS_KSUD`, `SYS_KSU_PACKAGE` |
+| argv flag | `--ghostlock-app-call` | `--sys-app-call` |
+| memfd / variant label / victim comm | `ghostlock-tcp`, `ghostlock_oplus`, `ghostleaf_…` | `sys-tcp`, `sys_oplus`, `sys_leaf_…` |
+| Shizuku worker threads | `ghostlock-shizuku-*` | `sys-shizuku-*` |
+
+Header guards, namespaces, the Kotlin package and the AIDL descriptor keep the old name: they
+are compile-time, not observable, and the namespace rename is a separate decision.
+
+Deviation from the first draft: the manager package travels as the process environment
+`GHOSTLOCK_KSU_PACKAGE` instead of a `--ksu-manager-package` argv flag.
+`RuntimeConfig::init()` runs inside the backend (`cve_2026_43499_backend.cpp:434`), after argv
+parsing, and clears the snapshot, so an argv-written field would be dropped unless the flag is
+threaded through the pipeline. The variable is process identity, the same class as
+`GHOSTLOCK_KSUD`, and empty still means "upstream default" for `--load-prebuilt-profile` runs.
 
 The CLI flag `--ghostlock-app-call` may be renamed in the same batch when its cost stays
 inside `main.cpp` plus the Kotlin spawn line; otherwise it stays and is recorded as accepted
@@ -273,13 +345,51 @@ residue.
 | R5: submodule and two-repo build | reproducible builds need a pinned checkout | pin the commit, fail loudly when the submodule is absent |
 | R6: root script change on the attack path | gate baseline invalid | rebuild the `cmp_disasm` baseline from `f44fa12a` and record annotated differences |
 | R7: GPL-3.0 userspace and GPL-2.0 module landscape inside an Apache-2.0 APK | licence clarity | separate repository, notices, pinned upstream tag and source pointer |
+| R8 (resolved): the root script runs as uid 0 in the **`kernel`** SELinux domain (the SID comes from `init_cred`; the log shows `selinux tail: … label=u:r:kernel:s0`), so `/storage/emulated/0` is writable only while permissive. A/B on 2026-11-30: the 00:19:44 fast-path run dumped `dmesg`/`iomem`/`kernel-info` straight into the run folder while `getenforce` said `Permissive`; the `late-load` run (module init sets enforcing first) produced no dump file at all | gate evidence silently lacked the kernel-log attachment | `dump_debug()` now runs before the enforce restore and before the marker, logs `uid`/`enforce`/`ls -ld` plus the mkdir errno, and falls back to `$HOME_DIR/sys-dump`; the app adopts that directory into its own debug folder. Proven by the 00:19:44 run (in-place dump) |
+| R9: ksud force-stops the manager (us) right after `late-load` | the app and the native process die mid-handoff; the run's verdict and its log tail are lost | expected cost of being the manager; adopt the surviving root-script log after restart and treat "process killed after late-load" as a normal ending (design note below) |
+| R10 (resolved): the script's `echo 1 > /sys/fs/selinux/enforce` does take effect — the native probe reports `enforce=1 (enforcing)` immediately after it, which is what makes the fast path restore the state at all | a run could leave SELinux permissive | the new `[*] enforce restore: now=… label=…` line records it whenever the tail survives; the probe value covers the runs where the tail is cut |
 
 ## Progress
 
 - [x] B0 binary-level spikes recorded above
 - [ ] B0 device spikes T1, T2
-- [ ] B1 identity batch (build, `aapt2`, unit tests)
-- [ ] B2 trace batch (`cmp_disasm` baseline from `f44fa12a`, device gate `APP-01`)
+- [x] B1 identity batch: `applicationId`/native lib/jni payload are Gradle properties; manifest
+      drops `QUERY_ALL_PACKAGES` and the manager `<package>` entries; `ManagerScanner` removed;
+      `aapt2 dump badging` shows `com.sys.service`, `-PappId=com.example.neutral` and
+      `-PnativeLibName=libneutral.so` both take effect; `libsys.so`/`libextract.so`/`libksud.so`/
+      `libkernelsu.so` packaged, no `libghostlock.so`
+- [x] B2 code batch (manager package, root script, `activity-alias`): `make -C src
+      native-host-tests` PASS; `lint-tidy` 0 findings; `:app:testDebugUnitTest` has the same 3
+      pre-existing failures as `f44fa12a` (`ProfileMigrationEquivalenceTest`,
+      `ExporterAgreementTest`, `NativeDocumentEquivalenceTest`)
+- [x] B2 `cmp_disasm` record: baseline `build/native/ghostlock` at `f44fa12a`
+      (sha256 `991730479a889d58…`). `owner_thread` IDENTICAL (strict); `waiter_thread`
+      (891), `consumer_thread` (179), `run_main_route_threads` (413),
+      `do_kernel5_fake_lock_route` (173), `do_one_write` (126) are LAYOUT-SHIFT: the same
+      instruction shapes, 17 `adrp` page annotations moved because `.rodata` grew. The two
+      `MISSING` targets (`multicast_owner_worker`, `multicast_waiter_worker`) are missing from
+      both binaries, so baseline-vs-baseline also reports `RESULT: FAIL`
+- [x] B2 device gate `APP-01` recorded in `docs/analysis/device-gates/APP-01.md`: five runs
+      (19:45:52, 20:32:20, 21:49:27, 21:53:19 + its 21:53:43 adoption copy) all end with
+      `[+] KernelSU module loaded`; the first three tails were adopted by the new build, the
+      fourth was captured live and adopted again when it died; the pre-installed KernelSU is not
+      started in any of them; the "module already loaded" fast path and `late-load` idempotency
+      are both exercised. Still open: `su` ownership (B3) and R8/R10 instrumentation
+- [x] R9 handling: `app/.../data/RunLogTail.kt` (marker parsing),
+      `GhostlockRepository.adoptFinishedRunLogs()` (archive + delete + report),
+      `GhostlockViewModel.initialize()` (adopt on launch). Kotlin only, so no `cmp_disasm`
+      rerun. Tests: `RunLogTailTest` (7 fixed vectors from `ops.cpp`),
+      `AdoptFinishedRunLogsTest` (Robolectric: adopt once, keep an unfinished log, ignore
+      unrelated files)
+- [x] B2 L2 trace batch: values renamed as tabulated above; native host tests and `lint-tidy`
+      stay green; `:app:testDebugUnitTest` keeps the 3 pre-existing failures; `cmp_disasm` against
+      the `f44fa12a` baseline (sha256 `991730479a889d58…`) reports `owner_thread` IDENTICAL
+      (strict) and 8 annotated `adrp` page operands across the other five targets — same
+      instruction shapes, `.rodata` grew again
+- [x] R8 instrumentation + fallback: `dump_debug()` reports `uid`/`enforce`/`ls -ld $OUT` and the
+      mkdir errno, then writes to `$HOME_DIR/sys-dump` when `/storage` is not writable;
+      `adoptFallbackDump()` copies those files (including `pstore-*`) into the debug folder and
+      deletes the slot. R10 has an `enforce restore:` line to prove or refute the silent no-op
 - [ ] B3 manager repository and packaging
-- [ ] B3 device gates `APP-01`, `APP-02` archived
+- [ ] B3 device gate `APP-02` (module zip install + toggle within one boot)
 - [ ] Docs synced (`README`, `README_ZH`, `AGENTS.md`)

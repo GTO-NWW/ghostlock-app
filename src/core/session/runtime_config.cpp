@@ -63,8 +63,19 @@ int32_t ghostlock::config::RuntimeConfig::apply_profile(const profile::TargetPro
     return 0;
 }
 
+/* Embed a value in shell single quotes: escape ' so a quote cannot break the
+ * script that write_root_script generates. */
+static std::string shell_single_quote_escape(const char *value) {
+    std::string escaped;
+    for (const char *p = value; *p; p++) {
+        if (*p == '\'') escaped += "'\\''";
+        else escaped += *p;
+    }
+    return escaped;
+}
+
 static void runtime_config_init_paths(config::RuntimeConfig *config) {
-    const char *home = getenv("GHOSTLOCK_HOME");
+    const char *home = getenv("SYS_HOME");
     if (!home || !home[0]) home = getenv("TMPDIR");
     if (!home || !home[0]) home = "/data/local/tmp";
 
@@ -72,21 +83,18 @@ static void runtime_config_init_paths(config::RuntimeConfig *config) {
     config->root_script_path =
             ghostlock::config::root_script_file(config->home_dir);
 
-    const char *ksu_log = getenv("GHOSTLOCK_KSU_LOG");
+    const char *ksu_log = getenv("SYS_KSU_LOG");
     config->ksu_log_path = (ksu_log && ksu_log[0])
                                ? std::string(ksu_log)
-                               : config->home_dir + "/.ghostlock_ksu.log";
+                               : config->home_dir + "/sys_ksu.log";
 
-    /* The value is embedded in shell single quotes by write_root_script;
-     * escape ' so a quote in the path cannot break the script. */
-    const char *ksud = getenv("GHOSTLOCK_KSUD");
-    if (ksud && ksud[0]) {
-        std::string escaped;
-        for (const char *p = ksud; *p; p++) {
-            if (*p == '\'') escaped += "'\\''";
-            else escaped += *p;
-        }
-        config->ksud_path = std::move(escaped);
+    const char *ksud = getenv("SYS_KSUD");
+    if (ksud && ksud[0]) config->ksud_path = shell_single_quote_escape(ksud);
+
+    /* Manager identity for `ksud late-load --package-name`. */
+    const char *ksu_package = getenv("SYS_KSU_PACKAGE");
+    if (ksu_package && ksu_package[0]) {
+        config->ksu_manager_package = shell_single_quote_escape(ksu_package);
     }
 }
 
@@ -99,6 +107,7 @@ int32_t ghostlock::config::RuntimeConfig::init() {
     root_script_path.clear();
     ksu_log_path.clear();
     ksud_path.clear();
+    ksu_manager_package.clear();
     debug_dir.clear();
 
     runtime_config_init_cpus(this);

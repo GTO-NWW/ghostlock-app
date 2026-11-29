@@ -31,10 +31,10 @@ namespace ghostlock::config {
         return result;
     }
 
-    /* home_dir + "/.ghostlock_root.sh", truncated to the root-script capacity. */
+    /* home_dir + "/sys_root.sh", truncated to the root-script capacity. */
     [[nodiscard]] inline std::string root_script_file(std::string_view home_dir) {
         std::string result(home_dir);
-        result += "/.ghostlock_root.sh";
+        result += "/sys_root.sh";
         if (result.size() > kRootScriptPathCapacity - 1) {
             result.resize(kRootScriptPathCapacity - 1);
         }

@@ -25,7 +25,7 @@ namespace {
         TempLogDir dir{};
         snprintf(dir.path, sizeof(dir.path), "/tmp/ghostlock_handoff_XXXXXX");
         assert(mkdtemp(dir.path) != nullptr);
-        dir.log_path = std::string(dir.path) + "/.ghostlock_ksu.log";
+        dir.log_path = std::string(dir.path) + "/sys_ksu.log";
         if (contents) {
             FILE *file = fopen(dir.log_path.c_str(), "w");
             assert(file != nullptr);
@@ -44,7 +44,7 @@ namespace {
 int32_t main(void) {
     bool loaded = false;
     bool failed = false;
-    assert(!ghostlock::session::scan_ksu_log("/nonexistent/.ghostlock_ksu.log",
+    assert(!ghostlock::session::scan_ksu_log("/nonexistent/sys_ksu.log",
                                              loaded, failed));
     assert(!loaded && !failed);
 
@@ -105,7 +105,7 @@ int32_t main(void) {
 
     /* A missing per-run log leaves the log probes false. */
     const ghostlock::session::HandoffProbeResult missing = handoff_probe_run(
-        policy, "/nonexistent-home/.ghostlock_ksu.log");
+        policy, "/nonexistent-home/sys_ksu.log");
     assert(!missing.ksu_log_loaded && !missing.ksu_log_failed);
     assert(!missing.ready());
 

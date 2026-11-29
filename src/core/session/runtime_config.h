@@ -15,14 +15,18 @@ namespace ghostlock::config {
         int32_t main_cpu = 0;
         int32_t consumer_cpu = 1;
         std::string home_dir = "/data/local/tmp";
-        std::string root_script_path = "/data/local/tmp/.ghostlock_root.sh";
-        /* Per-run KernelSU log (U01-S14): Kotlin passes GHOSTLOCK_KSU_LOG so a
+        std::string root_script_path = "/data/local/tmp/sys_root.sh";
+        /* Per-run KernelSU log (U01-S14): Kotlin passes SYS_KSU_LOG so a
    * previous run's markers can never be misread; falls back to the legacy
    * home-dir name for CLI runs. */
-        std::string ksu_log_path = "/data/local/tmp/.ghostlock_ksu.log";
-        /* ksud binary from GHOSTLOCK_KSUD, shell-escaped for the root
+        std::string ksu_log_path = "/data/local/tmp/sys_ksu.log";
+        /* ksud binary from SYS_KSUD, shell-escaped for the root
          * script; empty keeps the script's own search order. */
         std::string ksud_path;
+        /* Manager package from SYS_KSU_PACKAGE, shell-escaped. The app
+         * passes its own package (it is the manager); empty keeps the upstream
+         * default, so `--load-prebuilt-profile` CLI runs are unchanged. */
+        std::string ksu_manager_package;
         /* Kernel-log dump directory from --dump-kernel-log; empty disables the dump. */
         std::string debug_dir;
 

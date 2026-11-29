@@ -77,7 +77,7 @@ kernel_phys_offset = <值>
 ## 第 3 步：运行并验证
 
 执行一次攻击，随后查看调试日志的开头若干行
-（`Download/ghostlock-debug-log/<时间>/*.log.txt`）：
+（`Download/sys-debug/<时间>/*.log.txt`）：
 
 ```
 [*] soc: mtk; kernel_phys_load=<值>

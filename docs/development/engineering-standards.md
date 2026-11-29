@@ -130,7 +130,7 @@ assets HOCON (index.conf + <uname-r>.conf + execution-*.conf + shared sections)
 ```
 
 - The profile is the sole configuration authority. The execution layer may read only process/path environment variables:
-  `GHOSTLOCK_HOME`, `TMPDIR`, and `GHOSTLOCK_KSU_LOG`. Extend the profile when new state is needed. Never add configuration environment variables.
+  `SYS_HOME`, `TMPDIR`, `SYS_KSU_LOG`, `SYS_KSUD`, and `SYS_KSU_PACKAGE`. Extend the profile when new state is needed. Never add configuration environment variables.
 - Match `uname -r` exactly. The profile declares the route explicitly. Do not infer it from the kernel version or device name.
 - Differences between imported and built-in profiles must be traceable. Compare fields before offering an override.
   A profile's release name and filename must match exactly.
@@ -318,7 +318,7 @@ python3 tools/cmp_disasm.py <baseline-binary> build/native/ghostlock
 `KernelSU ready`, and no kernel panic. At minimum, repeat the run and record the run count.
 
 **Archive**: use the template in `documentation-standards.md`. Logs correspond to the device's
-`Download/ghostlock-debug-log/<时间>/` directory.
+`Download/sys-debug/<time>/` directory.
 
 ### 8.4 Attribution discipline
 

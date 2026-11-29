@@ -12,8 +12,9 @@ KernelSU 模块加载。内核按精确 `uname -r` 匹配 HOCON profile，未匹
 | Native    | `src/core/`         | C++23 攻击 runtime，产物 `build/native/ghostlock`                                          |
 | Extractor | `tools/extract_rs/` | Rust；boot.img / OTA / URL → `--format conf`（flatten GLK profile）/ `--format json`（v1） |
 
-- Native 不是 JNI：`libghostlock.so` 是可执行 ELF，由 Kotlin `ProcessBuilder` 启动。
-  CLI：`--ghostlock-app-call`（stdin GLK1）/ `--load-prebuilt-profile <bin>`
+- Native 不是 JNI：可执行 ELF，打包名由 Gradle 属性 `nativeLibName` 决定（默认 `libsys.so`），
+  由 Kotlin `ProcessBuilder` 启动。
+  CLI：`--sys-app-call`（stdin GLK1）/ `--load-prebuilt-profile <bin>`
   （无参数的 v1 `offsets.json` 入口已移除）。入口细节见
   `docs/analysis/native-entrypoint-plan.md`（git 历史）。
 - 内置 profile 在 `app/src/main/assets/kernel_profiles/`：`index.conf` 索引、
@@ -83,7 +84,7 @@ python3 tools/cmp_disasm.py <baseline-binary> build/native/ghostlock
   - `profile/binary.cpp` 字段表 ↔ Kotlin route config 的 `entries()/apply()/from()`，键名逐字一致
   - route 私有参数放 route 扩展节；只有共享代码会读的才进公共槽（顺序也必须一致）
 - 配置权威是 GLK1 profile + HOCON。执行层不得读配置类环境变量，只允许进程/路径类
-  （`GHOSTLOCK_HOME`、`TMPDIR`、`GHOSTLOCK_KSU_LOG`）。需要新状态就扩展 profile。
+  （`SYS_HOME`、`TMPDIR`、`SYS_KSU_LOG`、`SYS_KSUD`、`SYS_KSU_PACKAGE`）。需要新状态就扩展 profile。
 - **不要随意新增或叠加配置/profile 传输格式版本号**。本分支统一为 **v2**（对象分段：
   `header + sections[name → fields[name → u64]]`，presence 由键是否出现表达，值按位严格保存）。
   Kotlin 与 native 版本绑定，同一分支内直接替换，不做旧版本兼容；不同 branch 需要不同格式时，
@@ -107,7 +108,7 @@ python3 tools/cmp_disasm.py <baseline-binary> build/native/ghostlock
 - 攻击关键路径（waiter/race/payload/route/exec 流程）改动：
   1. `tools/cmp_disasm.py` 对比 8 个攻击函数，要求 IDENTICAL (strict) 或已复核的注解差异；
   2. 真机门禁（冷机、固定 CPU 对、单 route、KernelSU 未加载的干净启动）；
-  3. 日志在设备 `Download/ghostlock-debug-log/<时间>/*.log.txt`（同目录另有
+  3. 日志在设备 `Download/sys-debug/<时间>/*.log.txt`（同目录另有
      `profile.conf`/`profile.bin`，记录本次生效配置与送入 native 的 GLK1 字节），确认 route 命中与写验证通过。
 - 真机结果按 `docs/analysis/device-gates/*.md` 的格式归档（git 历史中有整套
   S/CPP/U01/NS\* 证据链样例）。

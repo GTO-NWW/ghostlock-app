@@ -51,7 +51,7 @@ data class ExecutionFieldValue(
 /** Debug-only export preferences shown by the hidden debug screen. */
 data class DebugSettings(
     val exportEnabled: Boolean = true,
-    val exportLocation: String = "Download/ghostlock-debug-log",
+    val exportLocation: String = "Download/sys-debug",
     val kernelLogEnabled: Boolean = true,
 )
 

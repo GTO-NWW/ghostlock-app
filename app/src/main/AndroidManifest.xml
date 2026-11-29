@@ -36,5 +36,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- ksud restarts the manager through a fixed component name
+             `<managerPackage>/me.weishu.kernelsu.ui.MainActivity` once the module
+             is live. This alias keeps that restart pointing at our home screen
+             instead of failing with ActivityNotFound. -->
+        <activity-alias
+            android:name="me.weishu.kernelsu.ui.MainActivity"
+            android:exported="true"
+            android:targetActivity=".ui.MainActivity" />
     </application>
 </manifest>

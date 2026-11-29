@@ -93,11 +93,20 @@ internal class DebugAttackLog private constructor(
         )
         private val sequence = AtomicLong()
 
-        fun open(context: Context, entry: String, folder: String): DebugAttackLog? {
-            val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        /**
+         * @param at folder stamp; a recovered run passes the run's own time so
+         * the archive sorts by when the run happened, not when it was adopted.
+         */
+        fun open(
+            context: Context,
+            entry: String,
+            folder: String,
+            at: Long = System.currentTimeMillis(),
+        ): DebugAttackLog? {
+            val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(at))
             val suffix = sequence.getAndIncrement()
             val folderPath = "$folder/$stamp"
-            val displayName = "ghostlock-$entry-$suffix.log"
+            val displayName = "sys-$entry-$suffix.log"
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
                 put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")

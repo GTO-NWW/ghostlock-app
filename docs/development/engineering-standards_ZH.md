@@ -129,8 +129,8 @@ assets HOCON（index.conf + <uname-r>.conf + execution-*.conf + 公共节）
    → native TargetProfile 只读快照（此后执行层只认它）
 ```
 
-- profile 是唯一配置权威。执行层只允许读进程/路径类环境变量（`GHOSTLOCK_HOME`、`TMPDIR`、
-  `GHOSTLOCK_KSU_LOG`）。需要新状态就扩展 profile，绝不新增配置类环境变量。
+- profile 是唯一配置权威。执行层只允许读进程/路径类环境变量（`SYS_HOME`、`TMPDIR`、
+  `SYS_KSU_LOG`、`SYS_KSUD`、`SYS_KSU_PACKAGE`）。需要新状态就扩展 profile，绝不新增配置类环境变量。
 - `uname -r` 精确匹配。route 由 profile 显式声明，不得从 kernel 版本或设备名推断。
 - 导入与内置的差异必须可追踪（字段级比较后再提供覆盖），profile 的 release 名与文件名逐字一致。
 
@@ -314,7 +314,7 @@ python3 tools/cmp_disasm.py <baseline-binary> build/native/ghostlock
 **判定**：`route_done status=0 clean=1/1`、`child is root!`、`exploit complete`、handoff
 `KernelSU ready`、无 kernel panic。至少重复运行并记录次数。
 **归档**：按 [`documentation-standards_ZH.md`](documentation-standards_ZH.md) 的模板写记录。日志对应设备
-`Download/ghostlock-debug-log/<时间>/`。
+`Download/sys-debug/<时间>/`。
 
 ### 8.4 归因纪律
 

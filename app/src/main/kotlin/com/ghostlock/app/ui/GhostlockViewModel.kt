@@ -90,7 +90,12 @@ class GhostlockViewModel(
         initialized = true
         repository.setShizukuStatusListener { refreshAccessStatus() }
         viewModelScope.launch {
-            refreshSnapshot()
+            /* Adoption first and on its own: the previous run's tail is the only
+             * record of a killed flight, and a failing snapshot load must not take
+             * it down with it (each start-up step stays independent). */
+            adoptFinishedRunLogs()
+            runCatching { refreshSnapshot() }
+                .onFailure { appendLog("<-> snapshot failed: ${it::class.simpleName}: ${it.message}") }
             applyRecommendedShizuku()
             maybeSuggestShizukuForW3()
         }
@@ -108,6 +113,17 @@ class GhostlockViewModel(
         val snapshot = kernelSnapshot ?: return
         if (!snapshot.recommendShizuku || state.value.shizukuEnabled) return
         toggleShizuku(true)
+    }
+
+    /**
+     * ksud restarts the manager with `am force-stop` right after `late-load`, so
+     * a run's verdict is written by the root script after this app was killed.
+     * Adopt it on the next launch and show it in the log.
+     */
+    private suspend fun adoptFinishedRunLogs() {
+        runCatching { repository.adoptFinishedRunLogs(::appendLog) }
+            .exceptionOrNull()
+            ?.let { appendLog("<-> adoption failed: ${it::class.simpleName}: ${it.message}") }
     }
 
     private var w3HintChecked = false
@@ -143,7 +159,13 @@ class GhostlockViewModel(
     }
 
     fun refreshAccessStatus() {
-        if (initialized) viewModelScope.launch { refreshSnapshot() }
+        if (!initialized) return
+        viewModelScope.launch {
+            /* Every foreground: a run whose process ksud killed leaves its tail
+             * behind, and adoption is idempotent (adopted files are removed). */
+            adoptFinishedRunLogs()
+            refreshSnapshot()
+        }
     }
 
     /* profile-ui: the controller owns loading, merging and persistence. */

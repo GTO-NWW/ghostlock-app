@@ -61,15 +61,15 @@ class GhostlockUserService(private val context: Context) : IGhostlockUserService
                 callback.onLog("<s> Shizuku ready: uid=${Process.myUid()} Seccomp=0")
                 callback.onLog("<s> kernel: $release")
                 // Same resolution as the direct path: the vendored ksud in this
-                // app's own nativeLibraryDir. Native gets the path via GHOSTLOCK_KSUD.
+                // app's own nativeLibraryDir. Native gets the path via SYS_KSUD.
                 val ksudPath = File(context.applicationInfo.nativeLibraryDir, "libksud.so")
                     .takeIf { it.isFile }
                 ksudPath?.let { callback.onLog("<s> ksud resolved: ${it.absolutePath}") }
-                val nativeLog = File(workDir, ".ghostlock_native.log")
+                val nativeLog = File(workDir, "sys_native.log")
                 // U01-S14: per-run KernelSU log so a previous run's markers can
                 // never satisfy the handoff probe; the native process receives
-                // the resolved path via GHOSTLOCK_KSU_LOG.
-                val ksuLog = File(workDir, "ghostlock-ksu-${System.currentTimeMillis()}.log")
+                // the resolved path via SYS_KSU_LOG.
+                val ksuLog = File(workDir, "sys-ksu-${System.currentTimeMillis()}.log")
                 // v2: safe_mode lives in the meta section; there is no fixed
                 // slot offset, so the blob is rescanned and rewritten.
                 val effectiveBlob = if (safeMode) {
@@ -79,7 +79,7 @@ class GhostlockUserService(private val context: Context) : IGhostlockUserService
                 }
                 val argv = mutableListOf(
                     binary.absolutePath,
-                    "--ghostlock-app-call",
+                    "--sys-app-call",
                     "--enable-status-record",
                 )
                 if (forceAttack) {
@@ -94,13 +94,16 @@ class GhostlockUserService(private val context: Context) : IGhostlockUserService
                     .redirectErrorStream(true)
                     .redirectOutput(nativeLog)
                     .apply {
-                        environment()["GHOSTLOCK_HOME"] = workDir.absolutePath
+                        environment()["SYS_HOME"] = workDir.absolutePath
                         environment()["TMPDIR"] = workDir.absolutePath
                         environment()["HOME"] = workDir.absolutePath
-                        environment()["GHOSTLOCK_KSU_LOG"] = ksuLog.absolutePath
+                        environment()["SYS_KSU_LOG"] = ksuLog.absolutePath
                         if (ksudPath != null) {
-                            environment()["GHOSTLOCK_KSUD"] = ksudPath.absolutePath
+                            environment()["SYS_KSUD"] = ksudPath.absolutePath
                         }
+                        /* Manager identity: this app owns the loaded module, so
+                         * the root script passes this package to `ksud late-load`. */
+                        environment()["SYS_KSU_PACKAGE"] = context.packageName
                     }
                     .start()
                     .let { process ->
@@ -126,7 +129,7 @@ class GhostlockUserService(private val context: Context) : IGhostlockUserService
                         // stalled the route and ended in a kernel panic.
                         val tailer = Thread({
                             relayLog(nativeLog, callback, statusCallback, stdinOut)
-                        }, "ghostlock-shizuku-tailer").apply {
+                        }, "sys-shizuku-tail").apply {
                             isDaemon = true
                             start()
                         }
@@ -143,7 +146,7 @@ class GhostlockUserService(private val context: Context) : IGhostlockUserService
             }
             running.set(false)
             runCatching { callback.onComplete(exitCode) }
-        }, "ghostlock-shizuku-runner").start()
+        }, "sys-shizuku-run").start()
     }
 
     /** Forward complete native log lines without ever blocking the native

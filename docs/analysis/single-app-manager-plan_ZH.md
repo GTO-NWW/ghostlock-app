@@ -31,6 +31,7 @@ APK 包名 `me.weishu.kernelsu`，versionCode `32680`，sha256
 | ksud 会装哪些用户态？ | strings `/data/adb/ksu/...` | `/data/adb/ksu/bin/{ksud,busybox,bootctl,resetprop}`、`lib/libadbroot.so`、`log/`、`modules/`、`profile/`，以及 `/data/adb/ksud.ko` |
 | 管理界面调用什么？ | `strings libkernelsu.so \| grep ^Java_` | `me.weishu.kernelsu.Natives` 上 21 个 JNI 函数：`isManager`、`isLkmMode`、`isLateLoadMode`、`isLkmBundled`、`getSuperuserCount`、`getAppProfile`/`setAppProfile`、`isSuEnabled`/`setSuEnabled`、`uidShouldUmount`、`getUserName` 等 |
 | 列出 root 应用是否需要 `QUERY_ALL_PACKAGES`？ | `aapt2 dump permissions <manager>.apk` | 不需要。上游管理器一个都没声明，说明授权列表是用内核 uid + `PackageManager.getPackagesForUid` 拼出来的 |
+| 装载完成后管理器 App 会怎样？ | 真机日志 `ghostlock-debug-log/20261129-194552` 与 `20261129-203220`，以及 strings `Restarting KernelSU Manager `、`am` + `force-stop`、`/me.weishu.kernelsu.ui.MainActivity` | `late-load` 会无条件重启管理器：先 `am force-stop <managerPackage>`，再 `am start -n <managerPackage>/me.weishu.kernelsu.ui.MainActivity`。不传 `--package-name` 时是设备上原本的 KernelSU App（于是"打开原本 KernelSU"）；传了就变成 force-stop **我们自己** |
 
 对计划的影响：
 
@@ -41,6 +42,41 @@ APK 包名 `me.weishu.kernelsu`，versionCode `32680`，sha256
 3. 装载走系统调用，因此 **W3 清 seccomp 是硬前置**；GhostLock 已在
    `src/core/backend/cve_2026_43499_backend.cpp:334,539` 报告该失败。
 4. 新增用户态残留：`/data/adb/ksud.ko` 与 `/data/adb/ksu/**`，按 L3 范围接受。
+5. 管理器重启指向的是一个硬编码 activity。传 `--package-name` 把归属挪到我们这边，但 activity 后缀
+   仍是 `me.weishu.kernelsu.ui.MainActivity`，所以 App 里声明同名 `activity-alias` 指向
+   `.ui.MainActivity`。该别名是我们自己 manifest 里一个可被查询的 `me.weishu.*` 符号，L2 接受；
+   若将来必须彻底抹掉，可用等长改写 vendored 字符串的字节级方案。
+
+### 管理器重启：实测时序
+
+```
+late-load --kmi android14-6.1                     （未传 --package-name）
+  └─ managerPkg = "me.weishu.kernelsu"            （编译期默认值）
+     装载参数 ksu_debug_manager_appid = <该 App 的 uid>
+     驱动就绪 → am force-stop <managerPkg>
+              → am start -n <managerPkg>/me.weishu.kernelsu.ui.MainActivity
+       └─ 原本的 KernelSU 界面来到前台，su 列表归它所有
+```
+
+传了 `--package-name com.sys.service`（运行 `20261129-203220`）后同一套动作落到我们身上，代价是
+丢掉正在跑的进程：
+
+| 观察 | 含义 |
+|---|---|
+| `[ksu] [*] ksud=… manager=com.sys.service` 之后 `late-load exit=0` | 参数被接受，模块把我们这个 uid 记为管理器（测试 T1） |
+| 归档日志停在 `temp su uid=0; watching kernelsu.ko`，既没有 `[+] KernelSU module loaded`，也没有 handoff 探针结果 | 重启 force-stop 掉 uid 10338，App 与 exec 出来的 `libsys.so` 子进程一起死在 handoff 中间。root script 是 uid 0，活了下来，于是它在 App 消失后继续写这份按次 ksu log |
+| 同一目录里没有第二条 `GhostLock … build` 头 | 重启只是 `am start`，App 不会自己再跑一遍 |
+| 走"模块已加载"快路径的运行不会重启任何东西 | 根本没调用 ksud，自然没有 `am force-stop`/`am start`。选路的 `/proc/modules` 判据本身抖动（某些 enforce 状态下读不到），所以同一构建有时仍会 late-load 并重启 |
+| 快路径的 ksu log 停在 `restoring enforcing`，没有 trap 里的 dump | shell 在 `echo 1 > /sys/fs/selinux/enforce` 之后被 SIGKILL 或冻结，trap 没跑。脚本现在改为在标记之前 dump、在标记之前记录 `selinux tail: enforce=…`，并在末尾追加 `script tail done` 作为完成见证 |
+
+需要为之设计的三点（风险 R9）：
+
+1. handoff 的验证结果永远无法由 native 进程汇报，只能由 root script 落盘、App 重启后认领，否则结果丢失。
+   已实现：`RunLogTail` + `GhostlockRepository.adoptFinishedRunLogs()` 把已有结论的按次 ksu log
+   复制进它自己的 debug 目录（`ghostlock-handoff-*.log`）并删除孤儿；仍无结论（还在跑）的保持原样。
+2. `.ghostlock_run_state.json` **不会**停在旧状态：七个步骤在 backend 进入 handoff 之前都已被报为
+   `completed`，`RunStateCodec.parseStuckStep` 保持 null，不会弹"运行中断"对话框。
+3. 按次 ksu log 变成孤儿：下一次运行会新建一份，这次运行的收尾行永远进不了归档。由上一条的认领修复。
 
 ## 已定决策
 
@@ -183,13 +219,40 @@ sequenceDiagram
 
 | 文件 | 改动 | 原因 |
 |---|---|---|
-| `src/core/session/runtime_paths.h`、`runtime_config.h/.cpp` | 文件名与环境变量名由同一个短前缀派生；新增管理器包名字段；同步默认值 | L2 与新参数 |
-| `src/core/attack/ops.cpp` | root script 使用新文件名；删掉六条 `find /data/app` 的 ksud 分支；`late-load` 增加 `--package-name "$MANAGER"` | L2 与决策 1 |
-| `src/core/main.cpp` | 解析 `--ksu-manager-package <pkg>` | 新输入 |
-| `src/core/route/tcp_zerocopy_route.cpp` | 中性的 `memfd` 名字 | L2 |
-| `src/core/kernel/target.h` | 中性的 `BUILD_VARIANT_LABEL` | L2 |
-| `data/AndroidGhostlockRepository.kt`、`domain/model/GhostlockModels.kt` | `ksuLogName`、`NativeLogFileName`、`DefaultDebugLocation`、环境变量键、新参数 | L2 |
+| `src/core/session/runtime_paths.h`、`runtime_config.h/.cpp` | 文件名与环境变量名由同一个短前缀派生；新增 `ksu_manager_package` 字段（读 `GHOSTLOCK_KSU_PACKAGE`）；抽出公用的 `shell_single_quote_escape` 供 `ksud_path` 复用 | L2 与新参数 |
+| `src/core/attack/ops.cpp` | root script 使用新文件名；删掉六条 `find /data/app` 的 ksud 分支；增加 `MANAGER='…'`，`late-load` 带 `--package-name "$MANAGER"`（条件执行，CLI 运行保持上游默认行为） | L2 与决策 1 |
+| `app/src/main/AndroidManifest.xml` | `activity-alias` `me.weishu.kernelsu.ui.MainActivity` → `.ui.MainActivity` | B0 的管理器重启 |
+| `src/core/route/tcp_zerocopy_route.cpp` | 中性 `memfd` 名 `sys-tcp` | L2 |
+| `src/core/kernel/target.h` | `BUILD_VARIANT_LABEL = sys_oplus` | L2 |
+| `src/core/session/victim_process.cpp` | victim 线程名 `sys_leaf_0123456`（PR_SET_NAME 只留 15 字符） | L2 |
+| `src/core/main.cpp` | `--ghostlock-app-call` → `--sys-app-call` | L2，出现在 `/proc/<pid>/cmdline` |
+| `data/AndroidGhostlockRepository.kt`、`shizuku/GhostlockUserService.kt`、`domain/model/GhostlockModels.kt` | `ksuLogName`、`NativeLogFileName`、`DefaultDebugLocation`、环境变量键（两条启动路径都传 `packageName`） | L2 |
 | `src/core/tests/runtime_paths_test.cpp`、`app/src/test/**` | 固定向量跟随新名字 | 测试跟随行为 |
+
+已改名的值（L2 面，全部去品牌）：
+
+| 面 | 改前 | 改后 |
+|---|---|---|
+| root script | `.ghostlock_root.sh` | `sys_root.sh` |
+| 按次 ksu log | `ghostlock-ksu-<stamp>.log` / `.ghostlock_ksu.log` | `sys-ksu-<stamp>.log` / `sys_ksu.log` |
+| iomem 缓存 / policy 临时文件 | `.ghostlock_iomem` / `.ghostlock_policy.XXXXXX` | `sys_iomem` / `sys_policy.XXXXXX` |
+| native stdout 日志 | `.ghostlock_native.log` | `sys_native.log` |
+| 运行状态文件 | `.ghostlock_run_state.json` | `sys_run_state.json` |
+| 调试目录 | `Download/ghostlock-debug-log` | `Download/sys-debug` |
+| 归档文件名 | `ghostlock-<entry>-<n>.log` | `sys-<entry>-<n>.log` |
+| 偏好文件 | `ghostlock_prefs`、`ghostlock_edit_session` | `sys_prefs`、`sys_edit_session` |
+| 提取器临时文件 | `ghostlock_ota_<name>.img` | `sys_ota_<name>.img` |
+| 环境变量 | `GHOSTLOCK_HOME`、`GHOSTLOCK_KSU_LOG`、`GHOSTLOCK_KSUD`、`GHOSTLOCK_KSU_PACKAGE` | `SYS_HOME`、`SYS_KSU_LOG`、`SYS_KSUD`、`SYS_KSU_PACKAGE` |
+| argv | `--ghostlock-app-call` | `--sys-app-call` |
+| memfd / 变体标签 / victim comm | `ghostlock-tcp`、`ghostlock_oplus`、`ghostleaf_…` | `sys-tcp`、`sys_oplus`、`sys_leaf_…` |
+| Shizuku 工作线程 | `ghostlock-shizuku-*` | `sys-shizuku-*` |
+
+头文件 guard、命名空间、Kotlin 包名与 AIDL descriptor 保留旧名：它们只在编译期可见，包名改名是单独决策。
+
+与初稿的偏差：管理器包名走进程环境 `GHOSTLOCK_KSU_PACKAGE`，而不是 `--ksu-manager-package` argv。
+`RuntimeConfig::init()` 在 backend 内（`cve_2026_43499_backend.cpp:434`）于 argv 解析之后执行并会清空
+快照，argv 写入的字段除非一路穿到 pipeline 否则会被丢掉。该变量属于进程身份，与 `GHOSTLOCK_KSUD`
+同类；为空时仍表示"沿用上游默认"，`--load-prebuilt-profile` 的 CLI 运行行为不变。
 
 CLI 参数 `--ghostlock-app-call` 的改名如果成本仍限于 `main.cpp` 与 Kotlin 启动行，就放在本批次；
 否则保留，并作为"已接受的残留"记录。
@@ -257,13 +320,45 @@ CLI 参数 `--ghostlock-app-call` 的改名如果成本仍限于 `main.cpp` 与 
 | R5：子模块与双仓构建 | 可复现构建依赖固定检出 | 锁定提交号；子模块缺失时显式失败 |
 | R6：root script 属攻击关键路径 | 门禁基线失效 | 用 `f44fa12a` 重建 `cmp_disasm` 基线，记录注解差异 |
 | R7：Apache-2.0 APK 内含 GPL-3.0 用户态与 GPL-2.0 模块 | 许可证边界 | 双仓分离、NOTICE、锁定上游 tag 与源码地址 |
+| R8（已解决）：root script 以 uid 0 运行、SELinux 域是 **`kernel`**（SID 来自 `init_cred`，日志里是 `selinux tail: … label=u:r:kernel:s0`），因此 `/storage/emulated/0` 只在 permissive 时可写。2026-11-30 的 A/B：00:19:44 快路径运行在 `getenforce` 为 `Permissive` 时把 dmesg/iomem/kernel-info 直接写进运行目录；`late-load` 运行（模块 init 先恢复 enforcing）一个 dump 文件都没有 | 门禁证据缺内核日志附件 | `dump_debug()` 现在在 enforce 恢复之前、标记之前执行，记录 `uid`/`enforce`/`ls -ld` 与 mkdir errno，失败回落到 `$HOME_DIR/sys-dump`，App 再认领进调试目录；已由 00:19:44 那次原地 dump 验证 |
+| R9：ksud 在 `late-load` 之后 force-stop 管理器（也就是我们） | App 与 native 进程在 handoff 中间被杀，本次结论与日志尾巴一起丢失 | 这是当管理器的固有代价：重启后认领 root script 留下的日志，并把"late-load 之后进程被杀"当作正常收尾 |
+| R10（已解决）：脚本那句 `echo 1 > /sys/fs/selinux/enforce` 确实生效——native 探针紧接着读到 `enforce=1 (enforcing)`，快路径的 enforcing 就是它恢复的 | 运行结束后可能留在 permissive | 新增的 `[*] enforce restore: now=… label=…` 行在尾部存活时记录；尾部被截断时以探针值为准 |
 
 ## 进度
 
 - [x] B0 二进制层 spike 已回填
 - [ ] B0 真机 spike T1、T2
-- [ ] B1 身份批次（构建、`aapt2`、单测）
-- [ ] B2 痕迹批次（`f44fa12a` 基线 `cmp_disasm`、真机门禁 `APP-01`）
+- [x] B1 身份批次：`applicationId`/native 库名/jni 产物全部属性化；manifest 删 `QUERY_ALL_PACKAGES`
+      与 7 条管理器 `<package>`；删 `ManagerScanner`；`aapt2 dump badging` 显示 `com.sys.service`，
+      `-PappId=com.example.neutral -PnativeLibName=libneutral.so` 同样生效；APK 内含
+      `libsys.so`/`libextract.so`/`libksud.so`/`libkernelsu.so`，无 `libghostlock.so`
+- [x] B2 代码批次（管理器包名、root script、`activity-alias`）：`make -C src native-host-tests` 全 PASS；
+      `lint-tidy` 0 findings；`:app:testDebugUnitTest` 与 `f44fa12a` 同样 3 个既有失败
+      （`ProfileMigrationEquivalenceTest`、`ExporterAgreementTest`、`NativeDocumentEquivalenceTest`）
+- [x] B2 `cmp_disasm` 记录：基线为 `f44fa12a` 的 `build/native/ghostlock`
+      （sha256 `991730479a889d58…`）。`owner_thread` IDENTICAL（strict）；`waiter_thread`(891)、
+      `consumer_thread`(179)、`run_main_route_threads`(413)、`do_kernel5_fake_lock_route`(173)、
+      `do_one_write`(126) 为 LAYOUT-SHIFT：指令形状一致，17 处 `adrp` 页地址注解因 `.rodata` 增长而移动。
+      两个 `MISSING`（`multicast_owner_worker`、`multicast_waiter_worker`）在两个二进制里都不存在，
+      基线自比同样 `RESULT: FAIL`
+- [x] R9 处理：`app/.../data/RunLogTail.kt`（标记解析）、`GhostlockRepository.adoptFinishedRunLogs()`
+      （归档 + 删除 + 汇报）、`GhostlockViewModel.initialize()`（启动即认领）。纯 Kotlin，
+      不需要重跑 `cmp_disasm`。测试：`RunLogTailTest`（7 条取自 `ops.cpp` 的固定向量）、
+      `AdoptFinishedRunLogsTest`（Robolectric：只认领一次、未完成的保留、无关文件忽略）
+- [x] B2 真机门禁 `APP-01` 已归档到 `docs/analysis/device-gates/APP-01.md`：五次运行（19:45:52、
+      20:32:20、21:49:27、21:53:19 及其 21:53:43 的认领副本）全部以 `[+] KernelSU module loaded`
+      收尾；前三次尾部由新构建启动时认领，第四次是进程内捕获、被杀后又认领一份；六次运行里原本的
+      KernelSU 一次都没被拉起；"模块已加载"快路径与 `late-load` 幂等都被覆盖。
+      未覆盖：`su` 归属（B3）与 R8/R10 插桩
+- [x] B2 L2 痕迹批次：按上表改名；native 主机构建测试与 `lint-tidy` 保持全绿；
+      `:app:testDebugUnitTest` 仍是 3 个既有失败；`cmp_disasm` 对 `f44fa12a` 基线
+      （sha256 `991730479a889d58…`）报 `owner_thread` IDENTICAL（strict），其余五个目标共 8 处
+      `adrp` 页地址注解差异，指令形状一致（`.rodata` 再次增长）
+- [x] R8 插桩 + 回落：`dump_debug()` 记录 `uid`/`enforce`/`ls -ld $OUT` 与 mkdir errno，
+      `/storage` 不可写时改写到 `$HOME_DIR/sys-dump`；`adoptFallbackDump()` 把这些文件
+      （含 `pstore-*`）认领进调试目录再删除该槽位。R10 靠 `enforce restore:` 行证真伪
+- [ ] B2 L2 改名 + R8 回落之后重跑真机 `APP-01`（同断言 + `sys-dump` 认领 + 新的
+      `enforce restore:` 行）
 - [ ] B3 管理器仓与打包
-- [ ] B3 真机门禁 `APP-01`、`APP-02` 归档
+- [ ] B3 真机门禁 `APP-02`（模块 zip 安装 + 同一 boot 内开关生效）
 - [ ] 文档同步（`README`、`README_ZH`、`AGENTS.md`）

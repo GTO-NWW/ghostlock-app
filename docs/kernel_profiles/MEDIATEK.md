@@ -82,7 +82,7 @@ those values. Saving applies them to the next run; no rebuild is required.
 ## Step 3: run and verify
 
 Run the exploit once, then read the first lines of the debug log
-(`Download/ghostlock-debug-log/<time>/*.log.txt`):
+(`Download/sys-debug/<time>/*.log.txt`):
 
 ```
 [*] soc: mtk; kernel_phys_load=<value>

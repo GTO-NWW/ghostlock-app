@@ -102,7 +102,7 @@ object OtaPayloadExtractor {
 
         try {
             for ((name, ops) in partitionOps) {
-                val outFile = File(workDir, "ghostlock_ota_${name}_$timestamp.img")
+                val outFile = File(workDir, "sys_ota_${name}_$timestamp.img")
                 if (name == "boot") bootFile = outFile else xblConfigFile = outFile
 
                 val totalSize = ops.flatMap { it.destExtents }.maxOfOrNull { (it.startBlock + it.numBlocks) * blockSize }

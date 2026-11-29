@@ -41,7 +41,7 @@ int main(int argc, char **argv) {
         const char *prebuilt_path = nullptr;
         const char *dump_dir = nullptr;
         for (int32_t i = 1; i < argc; i++) {
-            if (std::string_view(argv[i]) == "--ghostlock-app-call") {
+            if (std::string_view(argv[i]) == "--sys-app-call") {
                 app_call = true;
             } else if (std::string_view(argv[i]) == "--force-attack") {
                 force_attack = true;
@@ -52,7 +52,7 @@ int main(int argc, char **argv) {
             } else if (std::string_view(argv[i]) == "--dump-kernel-log" && i + 1 < argc) {
                 dump_dir = argv[++i];
             } else {
-                pr_error("usage: %s [--ghostlock-app-call | --load-prebuilt-profile <bin>]"
+                pr_error("usage: %s [--sys-app-call | --load-prebuilt-profile <bin>]"
                 " [--dump-kernel-log <dir>] [--force-attack] [--enable-status-record]\n", argv[0]);
                 return 1;
             }
@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
             return 1;
         }
         if (status_record && !app_call) {
-            pr_error("--enable-status-record requires --ghostlock-app-call\n");
+            pr_error("--enable-status-record requires --sys-app-call\n");
             return 1;
         }
         support::run_state::configure(status_record);
@@ -77,7 +77,7 @@ int main(int argc, char **argv) {
                          : profile_entry::read_glk1_stdin(
                                &decoded, release_buf.data(), release_buf.size(), &ids);
         } else {
-            pr_error("no entrypoint: pass --ghostlock-app-call or --load-prebuilt-profile <bin>\n");
+            pr_error("no entrypoint: pass --sys-app-call or --load-prebuilt-profile <bin>\n");
             return 1;
         }
         if (loaded != 0) {

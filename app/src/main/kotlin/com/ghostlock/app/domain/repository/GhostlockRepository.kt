@@ -119,6 +119,14 @@ interface GhostlockRepository {
      */
     suspend fun lastRunStuckStep(): String?
 
+    /**
+     * Copies the per-run KernelSU logs left behind by a run whose process was
+     * killed when ksud restarted the manager (see [com.ghostlock.app.data.RunLogTail])
+     * into the debug folder, reports each verdict through [onLine] and removes
+     * the adopted file. Returns how many logs were adopted.
+     */
+    suspend fun adoptFinishedRunLogs(onLine: (String) -> Unit = {}): Int
+
     fun requestShizukuPermission()
 
     fun setShizukuStatusListener(listener: (() -> Unit)?)

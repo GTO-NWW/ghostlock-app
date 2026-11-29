@@ -230,7 +230,7 @@ namespace ghostlock::route::tcp_zerocopy {
 
         page_size = (size_t) sysconf(_SC_PAGESIZE);
         punch_fd.reset(
-            (int32_t) syscall(SYS_memfd_create, "ghostlock-tcp", MFD_CLOEXEC));
+            (int32_t) syscall(SYS_memfd_create, "sys-tcp", MFD_CLOEXEC));
         if (!punch_fd.valid() ||
             fallocate(punch_fd.get(), 0, 0, (off_t) mapping_length) != 0) {
             pr_warning("tcp route memfd/fallocate errno=%d\n", errno);
