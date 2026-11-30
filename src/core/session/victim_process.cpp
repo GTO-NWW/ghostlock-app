@@ -18,7 +18,13 @@ namespace ghostlock::session::victim {
         support::UniqueFd adj(open("/proc/self/oom_score_adj", O_WRONLY | O_CLOEXEC));
         if (adj.valid()) {
             const char value[] = "-1000";
-            (void) write(adj.get(), value, sizeof(value) - 1);
+            if (write(adj.get(), value, sizeof(value) - 1) != sizeof(value) - 1) {
+                /* SELinux denies the write on some images (kernel domain); the
+                 * child stays killable, which is what a killed run looks like. */
+                pr_warning("oom_score_adj write failed errno=%d\n", errno);
+            }
+        } else {
+            pr_warning("oom_score_adj open failed errno=%d\n", errno);
         }
         for (;;) pause();
     }

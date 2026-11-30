@@ -2,6 +2,8 @@ package com.ghostlock.app.data
 
 import android.app.Application
 import java.io.File
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,6 +43,20 @@ class AdoptFinishedRunLogsTest {
         assertEquals(1, lines.count { it.contains("kernel module loaded") })
 
         assertEquals(0, repository.adoptFinishedRunLogs { lines += it })
+    }
+
+    @Test
+    fun concurrentAdoptionArchivesOnce() = runBlocking {
+        /* initialize() and onResume() fire together on a cold start: without the
+         * lock both would archive the same run (two handoff logs). */
+        val orphan = runLog(5000L).apply { writeText("[+] KernelSU module loaded\n") }
+        val adopted = coroutineScope {
+            val a = async { repository.adoptFinishedRunLogs { } }
+            val b = async { repository.adoptFinishedRunLogs { } }
+            a.await() + b.await()
+        }
+        assertEquals(1, adopted)
+        assertFalse(orphan.exists())
     }
 
     @Test

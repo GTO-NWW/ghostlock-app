@@ -215,8 +215,8 @@ closure.
 | Manager identity form | done (binary level) | `late-load --package-name`, default `me.weishu.kernelsu`, load param `ksu_debug_manager_appid` |
 | Load mechanism | done | syscall + BTF `load_module`, not `insmod` |
 | Manager JNI surface | done | 21 functions on `me.weishu.kernelsu.Natives` |
-| Device check T1: our package is accepted | todo | needs a device, see verification matrix |
-| Device check T2: signature binding | todo | decides R1 |
+| Device check T1: our package is accepted | done (APP-02) | runtime appid via our own KO's `ksu_debug_manager_appid`; `Natives.isManager == true`, `UAPI 5 / 5` |
+| Device check T2: signature binding | done (APP-01/02) | the release KO does bind `KSU_PACKAGE_NAME` + signature ⇒ R1 triggered; our own KO uses the debug parameter and binds nothing |
 
 ### B1 — app identity (L1)
 
@@ -316,11 +316,11 @@ residue.
 | B1 | `./gradlew :app:assembleDebug -PappId=com.example.a` then `aapt2 dump badging` | `package=com.example.a`; no `QUERY_ALL_PACKAGES` in `aapt2 dump permissions`; Shizuku version still resolves on device |
 | B1 | `unzip -l app-debug.apk` | new library names plus `libksud.so` and `libkernelsu.so`; no `libghostlock.so` |
 | B2 | `python3 tools/cmp_disasm.py <baseline f44fa12a binary> build/native/ghostlock` | 8 attack functions IDENTICAL (strict) or annotated differences, attack-versus-cleanup order unchanged |
-| B3 T1 | device: run once, then `ksud get-info`, `Natives.isManager()`, `su -c 'id -u'` from the app | manager identity accepted; `id -u` = 0 |
-| B3 T2 | device: compare `Natives.getVersion` and the `late-load` exit status against the APK signature check | identity not signature-locked; if locked, fall back to building our own `.ko` (R1) |
+| B3 T1 | device: after one run, check `Natives.isManager()` and the status screen's UAPI | **PASS**: `manager=true version=32680 kernelUapi=5 managerUapi=5 lkm=true lateLoad=true superusers=1` (APP-02) |
+| B3 T2 | device: compare kernel `uapi` with the `late-load` result | **PASS** via our own `.ko`: the identity is a runtime parameter, independent of the APK signature |
 | B3 T3 | device: install a test module zip and toggle it in the same boot | module list, install, and toggle work |
 | B3 | device gate `APP-01` (cold boot, fixed CPU pair, single route, no module loaded) | `grep kernelsu /proc/modules` hit, `su -c 'id -u'` = 0, `getenforce` = Enforcing; archived as `docs/analysis/device-gates/APP-01.md` |
-| B3 | device gate `APP-02` | grant from the management screen works for another app; module install and toggle work in the same boot |
+| B3 | device gate `APP-02` | status and superuser screens PASS; module zip install/toggle is still untested (APP-02 open item 1) |
 
 `APP-*` is a new gate-record prefix; record it in `AGENTS.md` when the first gate lands.
 
@@ -349,7 +349,44 @@ residue.
 | R9: ksud force-stops the manager (us) right after `late-load` | the app and the native process die mid-handoff; the run's verdict and its log tail are lost | expected cost of being the manager; adopt the surviving root-script log after restart and treat "process killed after late-load" as a normal ending (design note below) |
 | R10 (resolved): the script's `echo 1 > /sys/fs/selinux/enforce` does take effect — the native probe reports `enforce=1 (enforcing)` immediately after it, which is what makes the fast path restore the state at all | a run could leave SELinux permissive | the new `[*] enforce restore: now=… label=…` line records it whenever the tail survives; the probe value covers the runs where the tail is cut |
 
+### Adoption (R9) — wait for the writer, not a single read
+ksud restarts the manager ~1 s after `late-load`, while the root script is still polling for the module and writing its tail, so the start-up read sees a log **without a verdict**; the first implementation then skipped it forever (one attempt per ViewModel, no retry). `awaitRunLogTail()` now waits for `script tail done` (or verdict + 4 quiet polls, max 12 s), keeps the log and retries on the next foreground when the run is really still in flight, adopts verdict-less logs after 10 minutes as `no verdict`, and `awaitDirectorySettled()` does the same for the `sys-dump` fallback directory. Adoption runs on every foreground (`refreshAccessStatus`) and nothing is deleted before it is archived.
+
+### Root script ordering: everything that matters happens before the force-stop
+The per-run log of a `late-load` run stops at `temp su uid=0; watching kernelsu.ko`, the EXIT trap never runs (no `sys-dump`, no `[!] debug dump`), and the stop coincides with the app's death (0.1 s after `late-load` returned). The shell shares the app's cgroup, so **it does not survive `am force-stop`** on this device; runs from the pre-`--package-name` era have complete tails only because ksud's restart then targeted the (absent) `me.weishu.kernelsu` and the app never died. Fix: `selinux tail` + `dump_debug` now run *before* the module load (SELinux is still permissive there, so the dump reaches `/storage`), and the verdict comes from ksud's exit code instead of a 5 s `/proc/modules` poll that the shell never survives. A `[*] cgroup=… ppid=… pid=…` line records the cgroup for later analysis.
+
+## T1/T2 answered (2026-11-30): the kernel binds the manager at build time
+
+Evidence from the shipped module (`lkm-aarch64-android14-6.1_kernelsu.ko`, v3.3.1 release):
+
+| Probe | Result |
+| --- | --- |
+| `strings kernelsu.ko | grep ksu_debug_manager_appid` | **0 hits** → the release build has no `CONFIG_KSU_DEBUG`, so there is no runtime manager override |
+| `strings kernelsu.ko | grep me.weishu` | `KernelSU: Searching manager me.weishu.kernelsu…`, `package name me.weishu.kernelsu` → the package name is a compile-time constant |
+| `kernel/manager/manager_identity.h` | `is_manager() = ksu_manager_appid == current_uid() % 100000` |
+| `kernel/manager/apk_sign.c`, `throne_tracker.c` | `ksu_manager_appid` only comes from `crown_manager()` (package `KSU_PACKAGE_NAME` **and** signature `KSU_EXPECTED_SIZE`/`KSU_EXPECTED_HASH`, after scanning `/data/app`) or from the debug module parameter |
+
+So with the official module an app called `com.sys.service` can never be the manager: `Natives.isManager` is false (supercalls are gated by `supercall/perm.c::is_manager()`), and the `su_compat` execve hook does not redirect `/system/bin/su` for us either — which is exactly the device symptom (`本应用不是管理器`, `cannot start su`). **T2 is therefore answered: the module does bind the manager's signature, so R1 (our own `.ko`) is triggered.**
+
+### Decision: our own kernelsu.ko with CONFIG_KSU_DEBUG
+
+| Choice | Why |
+| --- | --- |
+| `CONFIG_KSU_DEBUG=y` instead of `KSU_PACKAGE_NAME`/`KSU_EXPECTED_SIZE/HASH` | the debug build keeps `ksu_debug_manager_appid`, so the manager identity is a runtime value: no pinning to a package name and no pinning to a signing certificate (debug and release keys both work) |
+| Build with the upstream DDK images | `docker run --privileged ghcr.io/ylarod/ddk-min:<kmi>-20260828` + `CONFIG_KSU=m CONFIG_KSU_DEBUG=y CC=clang make`, one per KMI; strip with `llvm-strip --strip-debug` (415 KB vs 413 KB release) |
+| Load with `ksud insmod <ko>` then `ksud late-load` | `insmod` loads our file with the same relocation/BTF path and arbitrary params; the following `late-load` skips loading (module present) and still runs the userspace stages and the manager restart. `libksud.so`/`libkernelsu.so` stay byte-identical to the vendored release |
+| Set the identity in the root script | in a detached worker that waits for the module (`sys_root_tail.sh`), before `late-load`: `echo $(stat -c %u "$HOME_DIR") > /sys/module/kernelsu/parameters/ksu_debug_manager_appid`; the parameter is 0600 root, we are uid 0. Written on both paths (late-load and already-loaded), so a reinstalled app (new uid) fixes itself on the next run |
+| Keep the fallback | no KO for the KMI (or a failed insmod) → `ksud late-load` loads the embedded official module and the log says `manager appid unavailable`: the attack still works, only the management surface stays read-only-but-broken |
+
+Known consequence: the manager identity lives in the loaded module, so **the management surface only works after a successful run in the current boot** (the module is loaded by the attack, not at boot). Documented in `docs/development/manager-module.md`.
+
 ## Progress
+- [x] Manager identity fix landed (2026-11-30): our own `kernelsu.ko` per KMI (`third_party/kernelsu/ko`, v3.3.1 + `CONFIG_KSU_DEBUG=y`, built locally with the DDK images, `SHA256SUMS`), loaded with `ksud insmod` before `late-load`; the root script writes `ksu_debug_manager_appid` on both paths; `:app` unpacks the matching KMI from assets (`KernelModules`, `SYS_KSU_KO_DIR`) for the direct and Shizuku paths. Host tests 20 ok, lint 0, `cmp_disasm` shape-identical (18 annotated data-reference shifts), app tests 95 (3 pre-existing failures), manager tests 3, debug/release builds include the 8 KO assets.
+- [x] **B3-1 landed**: `third_party/manager` included build (`com.ghostlock:manager`) with the GPL-3.0 `Natives` bridge (`me.weishu.kernelsu.Natives` + `Profile`, names fixed by JNI), `ManagerRepository`/`RootShell` (status + superuser via JNI, modules via vendored `ksud`), three-tab Compose surface (status/superuser/modules, en+zh text owned by the module), `consumer-rules.pro` keeping the JNI names through R8, `ModuleEntryTest` locking the `ksud module list` JSON shape. App wiring: route `GhostlockScreen.Manager`, `managerVisible` state, "KernelSU manager" card, `README*`/`AGENTS.md`/`docs/development/manager-module*` updated. Debug + release builds pass (release APK 6.7 MB, R8 keeps `Natives`/`Profile`), app tests 93 (3 pre-existing failures), module tests 3. Remaining: `APP-02` device gate (module zip install + toggle in one boot, grant root to another app), T1/T2 confirmation through the module's own `isManager`/`su`, repository split into `ghostlock-manager`.
+- [x] Fast path and R10 closed on device (2026-11-30 08:01:03): `module probe: sysfs=no modules=yes` → `skipping late-load`, `native exited code=0`, no restart; the script's `enforce` restore confirmed by the native probe reading `enforce=1 (enforcing)`. `/proc/modules` is the reliable probe (`/sys/module/kernelsu` was absent while the module was loaded). Run #2's `code=137` is not a kernel OOM (whole-boot dmesg has no `Out of memory`); the only trace is an SELinux denial of the child's `oom_score_adj=-1000` write, so lmkd stays the suspect — `native exit=<code> elapsed=<ms>` and the oom_score_adj errno are now logged.
+- [x] `/proc/modules` question closed (2026-11-30 07:52:56): `module probe: sysfs=no modules=no` before the load and `ready=yes sysfs=yes modules=yes` after the bounded 1 s wait — the entry simply appears a few ms after ksud returns, so the fast path is reachable. Adoption produced exactly one `sys-handoff-0.log.txt` (Mutex works).
+- [x] Script reorder verified on device (APP-01, 2026-11-30 07:40:58): dump written into the run folder while permissive (dmesg 754 KB, iomem, kernel-info, ksu.log), tail complete through `script tail done`, adoption archives it into the run's own folder, logcat trace as designed. Follow-ups: adoption lock (duplicate `sys-handoff-1`), and `/sys/module/kernelsu` probe because `/proc/modules` does not list the module after `late-load`.
+- [x] Script reorder + adoption hardening (2026-11-30 02:0x): dump/`selinux tail` before the module load, verdict from ksud's exit code, `cgroup=` evidence line; adoption waits for the writer, retries every foreground, logs to logcat, indexes the run folder.
 
 - [x] B0 binary-level spikes recorded above
 - [ ] B0 device spikes T1, T2

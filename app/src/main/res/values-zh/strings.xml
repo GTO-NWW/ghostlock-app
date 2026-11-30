@@ -3,6 +3,8 @@
     <string name="app_name">系统服务</string>
     <string name="action_run">执行</string>
     <string name="action_running">执行中…</string>
+    <string name="manager_settings">内核管理</string>
+    <string name="manager_settings_summary">超级用户授权、模块与内核状态</string>
     <string name="advanced_settings">高级选项</string>
     <string name="advanced_settings_summary">配置参数、调试日志与测试设置</string>
     <string name="about">关于</string>

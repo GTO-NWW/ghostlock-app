@@ -197,8 +197,8 @@ sequenceDiagram
 | 管理器身份形式 | 完成（二进制层） | `late-load --package-name`，默认 `me.weishu.kernelsu`，装载参数 `ksu_debug_manager_appid` |
 | 装载机制 | 完成 | 系统调用 + BTF `load_module`，不是 `insmod` |
 | 管理 JNI 面 | 完成 | `me.weishu.kernelsu.Natives` 上 21 个函数 |
-| 真机 T1：我们的包名被接受 | 待做 | 见验证矩阵 |
-| 真机 T2：签名绑定 | 待做 | 决定 R1 |
+| 真机 T1：我们的包名被接受 | 完成（APP-02） | 运行期 appid + 自建 KO 的 `ksu_debug_manager_appid`；`Natives.isManager == true`、`UAPI 5 / 5` |
+| 真机 T2：签名绑定 | 完成（APP-01/02） | 发布版 KO 确实绑 `KSU_PACKAGE_NAME`+签名 ⇒ 触发 R1；自建 KO 走 debug 参数，不绑 |
 
 ### B1 —— 对外身份（L1）
 
@@ -292,11 +292,11 @@ CLI 参数 `--ghostlock-app-call` 的改名如果成本仍限于 `main.cpp` 与 
 | B1 | `./gradlew :app:assembleDebug -PappId=com.example.a`，再 `aapt2 dump badging` | `package=com.example.a`；`aapt2 dump permissions` 中无 `QUERY_ALL_PACKAGES`；真机上 Shizuku 版本仍可读 |
 | B1 | `unzip -l app-debug.apk` | 只有新库名，另有 `libksud.so` 与 `libkernelsu.so`；没有 `libghostlock.so` |
 | B2 | `python3 tools/cmp_disasm.py <f44fa12a 基线二进制> build/native/ghostlock` | 8 个攻击函数 IDENTICAL（strict）或有已复核的注解差异；攻击代码与准备/回收顺序不变 |
-| B3 T1 | 真机：跑一次后 `ksud get-info`、`Natives.isManager()`、app 内 `su -c 'id -u'` | 管理器身份被接受；`id -u` = 0 |
-| B3 T2 | 真机：对照 `Natives.getVersion` 与 `late-load` 退出状态，检查是否有签名校验 | 身份未绑定签名；若绑定，退回自建 `.ko`（R1） |
+| B3 T1 | 真机：跑一次后 `Natives.isManager()`、状态屏 `UAPI` | **PASS**：`manager=true version=32680 kernelUapi=5 managerUapi=5 lkm=true lateLoad=true superusers=1`（APP-02） |
+| B3 T2 | 真机：核对内核 `uapi` 与 `late-load` 结果 | **PASS**（自建 KO 路线）：身份来自运行期参数，与 APK 签名无关 |
 | B3 T3 | 真机：安装一个测试模块 zip 并在同一次启动内开关 | 模块列表、安装、开关均生效 |
 | B3 | 真机门禁 `APP-01`（冷机、固定 CPU 对、单 route、模块未加载） | `grep kernelsu /proc/modules` 命中、`su -c 'id -u'` = 0、`getenforce` = Enforcing；按 `docs/analysis/device-gates/APP-01.md` 归档 |
-| B3 | 真机门禁 `APP-02` | 管理面给另一个 app 授权生效；模块安装与开关在同一次启动内生效 |
+| B3 | 真机门禁 `APP-02` | 状态/超级用户屏 PASS；模块 zip 安装与开关往返仍未测（见 APP-02 未覆盖 1） |
 
 `APP-*` 是新门禁前缀；第一份门禁落地时同步写进 `AGENTS.md`。
 
@@ -324,7 +324,47 @@ CLI 参数 `--ghostlock-app-call` 的改名如果成本仍限于 `main.cpp` 与 
 | R9：ksud 在 `late-load` 之后 force-stop 管理器（也就是我们） | App 与 native 进程在 handoff 中间被杀，本次结论与日志尾巴一起丢失 | 这是当管理器的固有代价：重启后认领 root script 留下的日志，并把"late-load 之后进程被杀"当作正常收尾 |
 | R10（已解决）：脚本那句 `echo 1 > /sys/fs/selinux/enforce` 确实生效——native 探针紧接着读到 `enforce=1 (enforcing)`，快路径的 enforcing 就是它恢复的 | 运行结束后可能留在 permissive | 新增的 `[*] enforce restore: now=… label=…` 行在尾部存活时记录；尾部被截断时以探针值为准 |
 
+### 认领（R9）——等写完，而不是读一次
+ksud 在 `late-load` 之后约 1 s 就重启管理器，那时 root script 还在轮询模块、还在写尾巴，所以启动时读到的是**没有结论**的日志；最初的实现把它当"仍在运行"跳过，且每个 ViewModel 只尝试一次 → 永远丢失。现在 `awaitRunLogTail()` 以 `script tail done`（或"有结论 + 连续 4 次轮询不变"，上限 12 s）为完成条件，真正在跑就保留日志、下次前台重试，超过 10 分钟无结论按 `no verdict` 归档；`awaitDirectorySettled()` 对 `sys-dump` 回落目录做同样处理。认领在每次前台（`refreshAccessStatus`）都会跑，且归档成功前不删任何东西。
+
+### root script 的顺序：要紧的东西都放到 force-stop 之前
+`late-load` 运行的按次日志停在 `temp su uid=0; watching kernelsu.ko`，EXIT trap 从未执行（没有 `sys-dump`、没有 `[!] debug dump`），停止时刻与 app 死亡重合（`late-load` 返回后 0.1 s）。脚本与 app 同 cgroup，**在本机活不过 `am force-stop`**；`--package-name` 之前那批尾巴完整，只是因为当时 ksud 去 force-stop 未安装的 `me.weishu.kernelsu`，我们的 app 根本没死。修法：`selinux tail` 与 `dump_debug` 挪到模块装载**之前**（那时还是 permissive，dump 能写进 `/storage`），结论行改用 ksud 的退出码，而不是脚本永远活不到的 5 s `/proc/modules` 轮询；新增 `[*] cgroup=… ppid=… pid=…` 记录 cgroup 供后续分析。
+
+## T1/T2 已答（2026-11-30）：内核的管理器身份是编译期钉死的
+
+证据来自发布版模块（`lkm-aarch64-android14-6.1_kernelsu.ko`，v3.3.1）：
+
+| 探测 | 结果 |
+| --- | --- |
+| `strings kernelsu.ko | grep ksu_debug_manager_appid` | **0 次命中** → 发布版没有 `CONFIG_KSU_DEBUG`，没有运行时可改的管理器参数 |
+| `strings kernelsu.ko | grep me.weishu` | `KernelSU: Searching manager me.weishu.kernelsu…`、`package name me.weishu.kernelsu` → 包名是编译期常量 |
+| `kernel/manager/manager_identity.h` | `is_manager() = ksu_manager_appid == current_uid() % 100000` |
+| `kernel/manager/apk_sign.c`、`throne_tracker.c` | `ksu_manager_appid` 只有两条来源：`crown_manager()`（包名 `KSU_PACKAGE_NAME` **且** 签名 `KSU_EXPECTED_SIZE`/`KSU_EXPECTED_HASH` 匹配，扫描 `/data/app` 得到）或 debug 模块参数 |
+
+所以官方模块下，包名 `com.sys.service` 的应用永远不是管理器：`Natives.isManager` 为 false（超调用由
+`supercall/perm.c::is_manager()` 把关），`su_compat` 的 execve 钩子也不会把 `/system/bin/su` 重定向给我们
+—— 正是真机现象（`本应用不是管理器`、`cannot start su`）。**T2 因此有结论：模块确实绑管理器签名，R1（自建 `.ko`）触发。**
+
+### 决策：自建 kernelsu.ko，`CONFIG_KSU_DEBUG=y`
+
+| 选择 | 理由 |
+| --- | --- |
+| 用 `CONFIG_KSU_DEBUG=y` 而不是 `KSU_PACKAGE_NAME`/`KSU_EXPECTED_SIZE/HASH` | debug 构建保留 `ksu_debug_manager_appid`，管理器身份变成运行期值：不锁包名、不锁签名（debug 与 release keystore 都能用） |
+| 用上游 DDK 镜像构建 | `docker run --privileged ghcr.io/ylarod/ddk-min:<kmi>-20260828` + `CONFIG_KSU=m CONFIG_KSU_DEBUG=y CC=clang make`，每个 KMI 一次；`llvm-strip --strip-debug` 后 415 KB（发布版 413 KB） |
+| 装载方式 `ksud insmod <ko>` 再 `ksud late-load` | `insmod` 用同一套重定位/BTF 路径装载我们的文件并接受任意参数；随后的 `late-load` 因模块已在而跳过装载，仍做用户态初始化与管理器重启。`libksud.so`/`libkernelsu.so` 保持与 vendored 发布版逐字节一致 |
+| 身份在 root script 里写 | 由一个等模块出现的独立 worker（`sys_root_tail.sh`）在 `late-load` 之前写 `echo $(stat -c %u "$HOME_DIR") > /sys/module/kernelsu/parameters/ksu_debug_manager_appid`（参数 0600 root，我们 uid 0）；两条路径都写，重装换了 uid 也能在下次运行自愈 |
+| 保留回落 | 该 KMI 没有 KO（或 insmod 失败）→ `ksud late-load` 装内置官方模块，日志写 `manager appid unavailable`：攻击照常，只有管理面退化为不可用 |
+
+已知副作用：管理器身份活在已装载的模块里，因此**管理面仅在同一次开机内成功跑过一次攻击后可用**
+（模块由攻击装载，不是在开机时）。已在 `docs/development/manager-module_ZH.md` 记录。
+
 ## 进度
+- [x] 管理器身份修复落地（2026-11-30）：每个 KMI 自带 `kernelsu.ko`（`third_party/kernelsu/ko`，v3.3.1 + `CONFIG_KSU_DEBUG=y`，用 DDK 镜像本地构建，带 `SHA256SUMS`），`late-load` 之前用 `ksud insmod` 装载；root script 两条路径都写 `ksu_debug_manager_appid`；`:app` 从 assets 解出对应 KMI（`KernelModules`、`SYS_KSU_KO_DIR`，直连与 Shizuku 都覆盖）。主机测试 20 ok、lint 0、`cmp_disasm` 形状一致（18 处数据引用位移）、app 单测 95 项（3 个既有失败）、模块单测 3 项，debug/release 均含 8 个 KO asset。
+- [x] **B3-1 落地**：`third_party/manager` included build（`com.ghostlock:manager`），含 GPL-3.0 的 `Natives` 桥（`me.weishu.kernelsu.Natives` + `Profile`，名字由 JNI 固定）、`ManagerRepository`/`RootShell`（状态与超级用户走 JNI，模块走 vendored `ksud`）、三页签 Compose 管理面（状态/超级用户/模块，中英文案由模块自带）、`consumer-rules.pro` 保 JNI 名字穿 R8、`ModuleEntryTest` 锁定 `ksud module list` 的 JSON 形状。宿主接线：路由 `GhostlockScreen.Manager`、`managerVisible` 状态、"内核管理"入口卡，`README*`/`AGENTS.md`/`docs/development/manager-module*` 已更新。Debug 与 release 构建通过（release APK 6.7 MB，R8 保住 `Natives`/`Profile`），app 单测 93 项（3 个既有失败），模块单测 3 项。剩余：`APP-02` 真机门禁（同一 boot 内装模块 zip 并开关、给另一应用授权 root）、用模块自身的 `isManager`/`su` 确认 T1/T2、拆到 `ghostlock-manager` 仓。
+- [x] 快路径与 R10 已真机收口（2026-11-30 08:01:03）：`module probe: sysfs=no modules=yes` → `skipping late-load`、`native exited code=0`、无重启；脚本的 enforce 恢复被 native 探针读到 `enforce=1 (enforcing)` 证实。可靠探测是 `/proc/modules`（模块已载时 `/sys/module/kernelsu` 反而不存在）。第二次点运行的 `code=137` 不是内核 OOM（整次开机 dmesg 无 `Out of memory`），唯一线索是 SELinux 拒绝了 root child 的 `oom_score_adj=-1000` 写入，仍怀疑 lmkd —— 已加 `native exit=<code> elapsed=<ms>` 与 oom_score_adj errno 观测。
+- [x] `/proc/modules` 疑点关闭（2026-11-30 07:52:56）：装载前 `sysfs=no modules=no`，有界等待 1 s 后 `ready=yes sysfs=yes modules=yes` —— 条目只是比 ksud 返回晚几毫秒，快路径可达。认领只产出一份 `sys-handoff-0.log.txt`（Mutex 生效）。
+- [x] 脚本重排已真机验证（APP-01，2026-11-30 07:40:58）：permissive 下 dump 直接写进运行目录（dmesg 754 KB、iomem、kernel-info、ksu.log），尾巴完整到 `script tail done`，认领把尾巴归档进运行自己的目录，logcat 轨迹与设计一致。遗留：认领加锁（重复的 `sys-handoff-1`）、以及改用 `/sys/module/kernelsu` 探测（`late-load` 之后 `/proc/modules` 里看不到模块）。
+- [x] 脚本重排 + 认领加固（2026-11-30 02:0x）：dump/`selinux tail` 移到模块装载前，结论行改用 ksud 退出码，新增 `cgroup=` 证据行；认领改为等写入方、每次前台重试、写 logcat、并给运行目录做 MediaStore 收录。
 
 - [x] B0 二进制层 spike 已回填
 - [ ] B0 真机 spike T1、T2

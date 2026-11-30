@@ -11,6 +11,7 @@ KernelSU 模块加载。内核按精确 `uname -r` 匹配 HOCON profile，未匹
 | Android   | `app/`              | Kotlin/Compose UI、HOCON profile 解析/合并/覆盖、Shizuku UserService、日志                 |
 | Native    | `src/core/`         | C++23 攻击 runtime，产物 `build/native/ghostlock`                                          |
 | Extractor | `tools/extract_rs/` | Rust；boot.img / OTA / URL → `--format conf`（flatten GLK profile）/ `--format json`（v1） |
+| Manager   | `third_party/manager/` | GPL-3.0 管理面（included build）：三屏、`me.weishu.kernelsu.Natives` JNI 桥、模块 CLI 封装 |
 
 - Native 不是 JNI：可执行 ELF，打包名由 Gradle 属性 `nativeLibName` 决定（默认 `libsys.so`），
   由 Kotlin `ProcessBuilder` 启动。
@@ -34,9 +35,10 @@ make -C src native-host-tests         # 主机单元测试（含固定向量/生
 make -C src lint-tidy                 # clang-tidy，要求 0 findings
 ANDROID_NDK_HOME=... make -C src      # NDK 未自动探测时的显式写法
 
-# Android / 提取器
+# Android / 提取器 / 管理面
 ./gradlew :app:assembleDebug
 ./gradlew :app:testDebugUnitTest
+./gradlew :manager:manager:testDebugUnitTest   # 管理面解析单测（included build）
 ./gradlew exportKernelProfiles        # 生成 GLK1 .bin 到 build/kernel-profiles/
 (cd tools/extract_rs && cargo test --release)
 
@@ -64,6 +66,31 @@ python3 tools/cmp_disasm.py <baseline-binary> build/native/ghostlock
   `docs/development/documentation-standards.md`），缺一不可。
 - 大改动按批次推进，一个批次只做一类事，上一批验证通过再进下一批。
 
+## 管理面（`third_party/manager`）
+
+- 独立 Gradle 构建（`includeBuild("third_party/manager")`，依赖坐标 `com.ghostlock:manager`），
+  目录边界 = 许可证边界：其中不得引用 `com.ghostlock.app.*`。细则见
+  `docs/development/manager-module.md`。
+- **不能改名**：`me.weishu.kernelsu.Natives` 与 `Natives$Profile` 的字段名由
+  `libkernelsu.so` 的 JNI 符号与 `GetFieldID` 决定；`consumer-rules.pro` 负责 R8 保名。
+  这也是 L2 中性改名止步于文件名的原因。`Profile` 由 JNI 自己 `NewObject`，所以还要保留
+  `()V` 构造器（`constructor() : this("")`）与可变的 `groups`/`capabilities`（`List.add` 写入），
+  否则 CheckJNI 会在 allowSu=true 的 profile 上 abort。
+- 数据来源：状态/超级用户走 JNI；模块读写走 vendored `libksud.so`（`su -c`），
+  `ksud module list` 的 JSON 形状由 `ModuleEntryTest` 锁定。超级用户屏要列**全部**已装应用，
+  宿主清单必须有 `QUERY_ALL_PACKAGES`（Android 11 起包可见性过滤，缺了只剩个位数）。
+- included build 的 SDK 从它自己的 `local.properties` 解析，`settings.gradle.kts` 会从宿主镜像一次
+  （已 gitignore）。
+- **管理器身份是运行期值**：内核用 `ksu_manager_appid == uid % 100000` 判断，而 vendored 的官方
+  `kernelsu.ko` 把身份钉在 `me.weishu.kernelsu` + 官方签名上（无 `CONFIG_KSU_DEBUG`，没有可写参数）。
+  因此本项目自带每个 KMI 的 `third_party/kernelsu/ko/<kmi>_kernelsu.ko`（v3.3.1 源码 +
+  `CONFIG_KSU=m CONFIG_KSU_DEBUG=y`），root script 用 `ksud insmod` 装载它并写
+  `/sys/module/kernelsu/parameters/ksu_debug_manager_appid=<本应用 uid>`；`late-load` 之后只跑用户态阶段。
+  该 KO 还带两个 debug-only 补丁（`sys_keep_permissive`：模块 init 推迟 `setenforce(true)` 交给 root
+  script；`track_throne` pin：appid 已写时不再按编译期 `KSU_PACKAGE_NAME` 重新 crown/invalidate），
+  细节见 `third_party/kernelsu/ko/README.md`。
+  副作用：管理面只在同一次开机内跑过一次攻击后可用。详见 `docs/development/manager-module.md`。
+
 ## 代码约定
 
 - C++23、`-fno-rtti`、静态 libc++；`-Wall -Wextra -Wconversion -Wsign-conversion`，
@@ -84,7 +111,7 @@ python3 tools/cmp_disasm.py <baseline-binary> build/native/ghostlock
   - `profile/binary.cpp` 字段表 ↔ Kotlin route config 的 `entries()/apply()/from()`，键名逐字一致
   - route 私有参数放 route 扩展节；只有共享代码会读的才进公共槽（顺序也必须一致）
 - 配置权威是 GLK1 profile + HOCON。执行层不得读配置类环境变量，只允许进程/路径类
-  （`SYS_HOME`、`TMPDIR`、`SYS_KSU_LOG`、`SYS_KSUD`、`SYS_KSU_PACKAGE`）。需要新状态就扩展 profile。
+  （`SYS_HOME`、`TMPDIR`、`SYS_KSU_LOG`、`SYS_KSUD`、`SYS_KSU_PACKAGE`、`SYS_KSU_KO_DIR`）。需要新状态就扩展 profile。
 - **不要随意新增或叠加配置/profile 传输格式版本号**。本分支统一为 **v2**（对象分段：
   `header + sections[name → fields[name → u64]]`，presence 由键是否出现表达，值按位严格保存）。
   Kotlin 与 native 版本绑定，同一分支内直接替换，不做旧版本兼容；不同 branch 需要不同格式时，
@@ -126,6 +153,7 @@ python3 tools/cmp_disasm.py <baseline-binary> build/native/ghostlock
   攻击阶段机、清理边界）必须画图；一个结构只保留一处权威图，其他文档链接它。
 - 双语：`README.md` + `README_ZH.md`；`docs/**` 下有 `*_ZH.md` 对应的保持同步。
 - 现行文档：`README.md`、`docs/kernel_profiles/*`、`docs/development/adding-a-component.md`、
+  `docs/development/manager-module.md`（管理面结构/契约/许可证边界）、
   `docs/development/design-philosophy.md`（设计思想，改动前必读）、
   `docs/development/engineering-standards.md`（工程规范，做法与门槛）、
   `docs/development/documentation-standards.md`（文档规范）、`src/core/README.md`。

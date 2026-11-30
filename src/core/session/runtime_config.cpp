@@ -96,6 +96,11 @@ static void runtime_config_init_paths(config::RuntimeConfig *config) {
     if (ksu_package && ksu_package[0]) {
         config->ksu_manager_package = shell_single_quote_escape(ksu_package);
     }
+
+    /* Kernel modules built by this project (CONFIG_KSU_DEBUG); see
+     * third_party/kernelsu/ko. */
+    const char *ko_dir = getenv("SYS_KSU_KO_DIR");
+    if (ko_dir && ko_dir[0]) config->ksu_ko_dir = shell_single_quote_escape(ko_dir);
 }
 
 /* Capture all process environment and CPU/path choices exactly once. Input:
@@ -108,6 +113,7 @@ int32_t ghostlock::config::RuntimeConfig::init() {
     ksu_log_path.clear();
     ksud_path.clear();
     ksu_manager_package.clear();
+    ksu_ko_dir.clear();
     debug_dir.clear();
 
     runtime_config_init_cpus(this);

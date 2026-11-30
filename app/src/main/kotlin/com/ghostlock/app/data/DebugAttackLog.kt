@@ -114,7 +114,10 @@ internal class DebugAttackLog private constructor(
             }
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: return null
+                ?: run {
+                    android.util.Log.w("GhostLock", "debug log insert failed: $folderPath/$displayName")
+                    return null
+                }
             return try {
                 val output = resolver.openOutputStream(uri, "w")
                     ?: error("cannot open debug log output")

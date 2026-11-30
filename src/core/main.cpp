@@ -18,11 +18,88 @@
 #include "route/orchestrator.hpp"
 
 #include <array>
+#include <cerrno>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
 
+#include <csignal>
+#include <csetjmp>
+
+#include <sys/ioctl.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
 using namespace ghostlock;
+
+namespace {
+
+/* KernelSU v3.3.1 hands out its driver descriptor from the reboot(2) hook
+ * (uapi/supercall.h: magic 0xDEADBEEF / 0xCAFEBABE) and serves supercalls as
+ * ioctl on it; libkernelsu.so (the JNI bridge the management screen uses) takes
+ * the same route. Probing it here runs in the exact context the app runs in —
+ * same uid, same inherited app seccomp filter — so a zeroed bridge can be told
+ * apart from a bridge the kernel refuses. */
+struct ksu_get_info_cmd {
+    uint32_t version;
+    uint32_t flags;
+    uint32_t features;
+    uint32_t uapi_version;
+};
+
+constexpr uint32_t kKsuInstallMagic1 = 0xDEADBEEF;
+constexpr uint32_t kKsuInstallMagic2 = 0xCAFEBABE;
+constexpr unsigned long kKsuIoctlGetInfo = _IOR('K', 2, struct ksu_get_info_cmd);
+
+/* The app's seccomp filter answers disallowed syscalls with SECCOMP_RET_TRAP,
+ * and bionic's SIGSYS handler turns that into a failure the caller can see — but
+ * only while that handler is installed. A child that exec'd our binary starts
+ * with it (a blocked reboot(2) terminated the process with SIGSYS, exitValue
+ * 128+31, before this guard existed), so catch it here and report "blocked"
+ * instead of dying. Kept as file scope because a signal handler cannot take
+ * context, and reset immediately after the one syscall that needs it. */
+volatile sig_atomic_t g_probe_sigsys = 0;
+sigjmp_buf g_probe_sigsys_jmp;
+
+void probe_sigsys_handler(int32_t) {
+    g_probe_sigsys = 1;
+    siglongjmp(g_probe_sigsys_jmp, 1);
+}
+
+void probe_ksu_driver() {
+    int32_t fd = -1;
+    long reboot_rc = -1;
+    int32_t reboot_errno = 0;
+
+    struct sigaction handler = {};
+    struct sigaction previous = {};
+    handler.sa_handler = probe_sigsys_handler;
+    handler.sa_flags = static_cast<int32_t>(SA_NODEFER | SA_RESETHAND);
+    sigemptyset(&handler.sa_mask);
+    sigaction(SIGSYS, &handler, &previous);
+    if (sigsetjmp(g_probe_sigsys_jmp, 1) == 0) {
+        errno = 0;
+        reboot_rc = syscall(SYS_reboot, kKsuInstallMagic1, kKsuInstallMagic2, 0, &fd);
+        reboot_errno = errno;
+    }
+    sigaction(SIGSYS, &previous, nullptr);
+
+    ksu_get_info_cmd info = {};
+    long ioctl_rc = -1;
+    int32_t ioctl_errno = 0;
+    if (fd >= 0) {
+        errno = 0;
+        ioctl_rc = ioctl(fd, kKsuIoctlGetInfo, &info);
+        ioctl_errno = errno;
+        close(fd);
+    }
+    pr_info("ksu driver probe: blocked=%d reboot=%ld errno=%d fd=%d ioctl=%ld ioctl_errno=%d version=%u uapi=%u flags=0x%x\n",
+            static_cast<int32_t>(g_probe_sigsys), reboot_rc, reboot_errno, fd, ioctl_rc, ioctl_errno,
+            info.version, info.uapi_version, info.flags);
+}
+
+} // namespace
 
 
 int main(int argc, char **argv) {
@@ -66,6 +143,7 @@ int main(int argc, char **argv) {
             return 1;
         }
         support::run_state::configure(status_record);
+        probe_ksu_driver();
 
         int32_t loaded;
         if (prebuilt_path != nullptr) {

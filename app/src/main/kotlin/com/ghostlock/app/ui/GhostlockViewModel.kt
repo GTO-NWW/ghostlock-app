@@ -42,6 +42,12 @@ sealed interface GhostlockEffect {
     data class Clipboard(val text: String) : GhostlockEffect
     data class KeepScreenAwake(val enabled: Boolean) : GhostlockEffect
     data object OpenShizuku : GhostlockEffect
+
+    /** The management surface lives in its own process (see ManagerActivity). */
+    data object OpenManager : GhostlockEffect
+
+    /** Drops that process after a run so its cached bridge answer cannot survive. */
+    data object ResetManagerProcess : GhostlockEffect
 }
 
 private const val OverwriteSummaryLimit = 12
@@ -88,6 +94,7 @@ class GhostlockViewModel(
     fun initialize() {
         if (initialized) return
         initialized = true
+        android.util.Log.i("GhostLock", "init: checking for an unclaimed run tail")
         repository.setShizukuStatusListener { refreshAccessStatus() }
         viewModelScope.launch {
             /* Adoption first and on its own: the previous run's tail is the only
@@ -123,7 +130,10 @@ class GhostlockViewModel(
     private suspend fun adoptFinishedRunLogs() {
         runCatching { repository.adoptFinishedRunLogs(::appendLog) }
             .exceptionOrNull()
-            ?.let { appendLog("<-> adoption failed: ${it::class.simpleName}: ${it.message}") }
+            ?.let {
+                android.util.Log.e("GhostLock", "adoption failed", it)
+                appendLog("<-> adoption failed: ${it::class.simpleName}: ${it.message}")
+            }
     }
 
     private var w3HintChecked = false
@@ -917,6 +927,7 @@ class GhostlockViewModel(
                 val code = runExploitUseCase(pair, useShizuku, ::appendLog)
                 appendLog(if (code == 0) "result: exploit completed" else "result: exploit failed (exit code=$code)")
                 appendLog("exit code=$code")
+                if (code == 0) send(GhostlockEffect.ResetManagerProcess)
             } finally {
                 endOperation()
                 send(GhostlockEffect.KeepScreenAwake(false))

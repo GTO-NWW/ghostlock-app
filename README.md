@@ -6,15 +6,22 @@ GhostLock uses CVE-2026-43499 to gain temporary root on supported Android kernel
 
 ## Use the app
 
-1. Install a root manager APK from [KernelSU](https://github.com/tiann/KernelSU), [SukiSU Ultra](https://github.com/SukiSU-Ultra/SukiSU-Ultra), [BakaSU/ReSukiSU](https://github.com/Baka-SU/BakaSU), or [KowSU](https://github.com/KOWX712/KernelSU).
-2. Install the GhostLock APK and open it.
-3. Check that your kernel is supported, then tap **Run**.
+1. Install the GhostLock APK and open it.
+2. Check that your kernel is supported, then tap **Run**.
+
+GhostLock ships the KernelSU userspace it needs (`libksud.so` + `libkernelsu.so`, KernelSU v3.3.1), so no separate manager APK is required: `ksud late-load --package-name <this app>` makes this app the manager the kernel reports, and the automatic restart after loading reopens GhostLock instead of another manager.
+
+**Management surface.** The main screen has a **KernelSU manager** entry with three tabs: status (versions, UAPI match, SELinux, safe mode, late/lkm mode), superuser grants (per installed app), and modules (install a zip, enable/disable, uninstall, run a module action). It is the same kernel state the upstream manager shows, in reduced form. Code and licence notes: [docs/development/manager-module.md](docs/development/manager-module.md).
 
 Support requires an exact `uname -r` match. Check the [supported devices](docs/kernel_profiles/SUPPORTED_DEVICES.md) for your kernel build.
 
 If Shizuku is enabled, start it with ADB before running GhostLock. Tap GhostLock's status card to grant access.
 
-Any root manager that ships `libksud.so` provides `ksud` for module loading. The built-in list (KernelSU, SukiSU Ultra, ReSukiSU, BakaSU, KowSU) is auto-detected, and other managers can be picked in **Settings → Root manager**. Without `ksud`, W1/W2 still grant uid 0 but no module is loaded.
+Without root, W1/W2 still grant uid 0 to the attack's child process, but no kernel module is loaded. The vendored `libksud.so` covers all eight KMI flavours shipped by KernelSU v3.3.1 (`12-5.10` … `17-6.18`), so the same APK works across the supported kernels.
+
+## Licences
+
+The app (attack runtime, profile pipeline, extractor) is Apache-2.0. The management surface under `third_party/manager` adapts GPL-3.0 KernelSU code and keeps its own `LICENSE`; approved module binaries are vendored under `third_party/kernelsu/` with `SHA256SUMS`.
 
 ## Add a kernel profile
 

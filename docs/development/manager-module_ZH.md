@@ -1,0 +1,169 @@
+# 管理面（`third_party/manager`）
+
+状态：已实现（B3-1）；真机门禁 `APP-02` 已把 T1（身份）与 T2（状态/超级用户屏）记为 PASS，模块安装/开关仍待测。英文版：
+[`manager-module.md`](manager-module.md)。
+
+一个 APK 两个面：攻击 runtime（Apache-2.0）+ KernelSU 管理面（GPL-3.0）。本页只讲第二个面：
+代码在哪、怎么构建、哪些契约不能动。
+
+## 1. 为什么独立成一个构建
+
+| 关注点 | 决定 |
+| --- | --- |
+| 许可证边界 | 管理面改编自 GPL-3.0 的 KernelSU 用户态（`libksud.so`/`libkernelsu.so` 与 `Natives` JNI 契约）。放进独立 Gradle 构建后边界就是目录边界：`third_party/manager` 下不允许出现 `com.ghostlock.app.*`。 |
+| JNI 身份 | `libkernelsu.so` 导出 `Java_me_weishu_kernelsu_Natives_*`，并按名字读 `Natives$Profile` 的字段，所以包名/类名/字段名固定，不参与中性改名。 |
+| 双仓 | 目录写成可原样搬到 `ghostlock-manager` 仓：只依赖 AndroidX/Compose 与宿主打包的 vendored 库，不依赖宿主模块。 |
+
+## 2. 结构
+
+```
+third_party/manager/                     included build（GPL-3.0，含 LICENSE 与 README）
+├── settings.gradle.kts                  仓库声明 + 为 sdk.dir 镜像宿主 local.properties
+├── build.gradle.kts                     插件版本（AGP 9.1.0、Kotlin 2.4.20）
+└── manager/
+    ├── build.gradle.kts                 android library、Compose、consumer R8 规则
+    ├── consumer-rules.pro               保住 Natives 与 Natives$Profile 的名字
+    └── src/main/kotlin/
+        ├── me/weishu/kernelsu/Natives.kt        JNI 桥（改编自 KernelSU v3.3.1）
+        └── com/ghostlock/manager/
+            ├── ManagerRepository.kt            状态 / 超级用户 / 模块操作
+            ├── RootShell.kt                    `su -c` 执行器（跑 ksud CLI）
+            ├── KsuStatus.kt、SuEntry.kt、ModuleEntry.kt
+            ├── ManagerStrings.kt               中英 UI 文案，由模块自带
+            └── ui/ManagerScreen.kt              三个页签
+```
+
+## 3. 组件与数据流
+
+管理面唯一的权威图（攻击路径的图在 `docs/development/engineering-standards.md`）。
+
+```mermaid
+flowchart TD
+    UI["ManagerScreen（Compose，3 页签）"] --> R["ManagerRepository"]
+    R -->|状态 / 超级用户| J["me.weishu.kernelsu.Natives（JNI）"]
+    J --> K[libkernelsu.so vendored]
+    K -->|ioctl| M[kernelsu.ko]
+    R -->|模块 / 安装 / 开关| S["RootShell（`su -c`）"]
+    S --> C["libksud.so vendored（ksud CLI）"]
+    C --> F[("/data/adb/ksu/modules/**")]
+    R --> P["PackageManager"]
+    A[":app GhostlockUI"] -->|route GhostlockScreen.Manager| UI
+```
+
+## 4. 所有权与生命周期
+
+| 对象 | 创建者 | 所有者 | 存活期 | 终结点 |
+| --- | --- | --- | --- | --- |
+| `ManagerRepository` | `GhostlockApp`（`remember(context)`） | 组合（composition） | 首帧到进程结束 | 随组合释放；不持有原生资源 |
+| `Natives`（JNI 桥） | `libkernelsu.so` 的 `JNI_OnLoad` | 进程 | 整个进程 | 无需处理 |
+| `RootShell` | `ManagerRepository` | 仓库实例 | 与仓库同寿 | 每个 `su` 子进程由 `Process.waitFor` 回收（20 s 后强杀） |
+| 模块安装 zip | `installModule` | 仓库实例 | 单次操作 | `finally` 删除 |
+| `libksud.so` 句柄 | `nativeLibraryDir` 路径 | APK | 进程 | 由系统卸载 |
+
+## 4b. 管理器身份（为什么要自带 kernelsu.ko）
+
+内核用 `is_manager() = ksu_manager_appid == current_uid() % 100000` 判断，而 `ksu_manager_appid` 只有两条来源：
+
+1. `crown_manager()` —— 扫 `/data/app`，找包名等于编译期 `KSU_PACKAGE_NAME`、且签名匹配烘焙好的
+   `KSU_EXPECTED_SIZE`/`KSU_EXPECTED_HASH` 的 APK（v3.3.1 发布版把两者都钉在 KernelSU 管理器上）；
+2. `ksu_debug_manager_appid` —— 只有 `CONFIG_KSU_DEBUG` 构建才存在的模块参数。
+
+`libksud.so` 内置的是发布版模块，两条都不满足：用它，包名 `com.sys.service` 的应用永远不是管理器，
+所有超调用（以及 `su_compat` 重定向）都会被拒。因此 GhostLock 为每个 KMI 自带一份 `kernelsu.ko`
+（`third_party/kernelsu/ko`，用 KernelSU v3.3.1 源码 + `CONFIG_KSU=m CONFIG_KSU_DEBUG=y` 构建），root script 里：
+
+```
+# sys_root.sh（负责 debug dump 的那个 shell）只负责装载
+ksud insmod <home>/ko/<kmi>_kernelsu.ko allow_shell=0
+
+# sys_root_tail.sh：独立会话的 worker，自己等模块出现
+echo $(stat -c %u <home>) > /sys/module/kernelsu/parameters/ksu_debug_manager_appid
+ksud late-load --kmi <kmi> --package-name <appId>          # 用户态阶段 + 管理器重启
+```
+
+身份写在 `late-load` 之前，所以即使管理器重启把 worker 一起带走，身份也已经落盘；两条路径（新装载与已加载）
+都会写，重装换了 uid 也能在下次运行自愈。只有"模块已加载 **且** `/system/bin/su` 存在"（本次开机已跑完
+用户态阶段）才跳过 `late-load`。
+需要记住的后果：**管理面只在同一次开机内跑过一次攻击后可用**，因为模块是攻击装载的，不来自 boot 镜像。
+
+已知限制：`track_throne()` 会让内核的管理器认知对齐编译期 `KSU_PACKAGE_NAME`，因此它若在我们的写入**之后**
+执行，就会把 appid 置为 invalid（它认为"管理器被卸载了"）。它在模块 init 时执行（早于我们的写入），另外在
+包的增删与 zygote 重启时也会执行 —— 所以装/卸任意应用、或软重启之后，身份会失效，直到下一次攻击重新写入。
+
+## 4c. 桥接调用时机 / `ksu-module-boot`
+
+`libkernelsu.so` 的 `get_info` 与 driver fd（`/proc/self/fd` 里的 `[ksu_driver]`）都是**进程内只取一次**
+的缓存：模块装载前问过一次，这个进程余生都报 `version=-1` / `kernelUapi=0`，界面上就是
+「本应用不是管理器」。因此：
+
+- root script 在确认 `KernelSU module loaded` 后把本次 `boot_id` 写进 `<filesDir>/ksu-module-boot`；
+- `ManagerRepository` 只有在标记与当前 `boot_id` 一致时才调用 `Natives`，否则返回
+  `KsuStatus(moduleLoaded = false)`，界面提示「本次开机还没有装载 KernelSU —— 先执行一次攻击」；
+- 重启后 `boot_id` 变化 ⇒ 自动回到「未装载」，不需要额外清理。
+
+事实比缓存更强一层：`[ksu_driver]` 描述符是**进程创建时**由内核发下来的，所以
+**任何在装载前创建的进程永远读不到 KernelSU**。因此管理面跑在自己的进程里
+（`ManagerActivity`，`android:process=":manager"`）：打开界面时才创建；`MainActivity` 在每次攻击成功后
+用 `ActivityManager.killBackgroundProcesses` 把它丢掉，避免「装载前瞥过一眼」留下陈旧进程。
+（`ksud late-load` 自己那句 `am force-stop` 在前台 activity 的情况下并不会真正换进程，实测 `Start proc`
+时间戳可以证明。）
+
+### 屏幕自身的装饰
+
+管理面自带 chrome，不借宿主的：`ManagerScreen` 自己加 `WindowInsets.systemBars` 与
+`imePadding()`（targetSdk 37 强制 edge-to-edge，不加内边距的表头会**压在状态栏下面**），返回箭头来自
+模块自己的 `res/drawable/manager_arrow_back.xml`，不依赖图标字体或宿主资源——模块必须能独立编译、
+独立配色（许可证边界，只允许 `MaterialTheme`，不引 Miuix）。
+
+## 5. 不能破的契约
+
+1. `me.weishu.kernelsu.Natives` 的类名、成员名与 `Profile` 字段名/类型
+   （`consumer-rules.pro` 保证 R8 不改名/不删，构建里核对 mapping）。`Profile` 还有两处
+   名字之外但同样要命的细节，因为**对象是 JNI 自己造的**
+   （`GetMethodID("<init>", "()V")` + `NewObject` + `Set<T>Field`）：
+   - 必须有一个真正的 `()V` 构造器（`constructor() : this("")`，上游 v3.3.1 的写法）；
+     缺了它 `GetMethodID` 返回 null，CheckJNI 会在**第一个 allowSu=true 的 profile** 上崩：
+     `JNI DETECTED ERROR IN APPLICATION: java_object == null in call to GetObjectClass`
+     （栈在 `Java_me_weishu_kernelsu_Natives_getAppProfile`）；
+   - `groups` / `capabilities` 必须是**可变**列表（`mutableListOf()`）：JNI 用 `List.add`
+     往里塞，`emptyList()` 会抛 `UnsupportedOperationException`。
+2. 超级用户屏的枚举依赖宿主清单里的 `QUERY_ALL_PACKAGES`：Android 11 起
+   `getInstalledApplications` 只返回调用方「可见」的包（实测：不声明 3 个，声明后 433 个）。
+   另外，没有 allowlist 条目的 app 不是错误——内核回 `-ENOENT`、JNI 给默认 profile
+   （`allowSu = false`），这种 app 必须照常列出，不能跳过。
+3. `ksud module list` 的 JSON 形状（`userspace/ksud/src/module.rs::list_module`）：
+   数组元素是 `module.prop` 映射，`enabled`/`update`/`remove`/`action` 为
+   `"true"`/`"false"` 字符串。由 `ModuleEntryTest` 覆盖。
+4. vendored `libksud.so` 与 `libkernelsu.so` 必须逐字节不变
+   （`third_party/kernelsu/v3.3.1/SHA256SUMS`）；管理面从
+   `ApplicationInfo.nativeLibraryDir` 找 ksud，宿主必须继续打包它。
+5. 管理器身份就是本应用包名（`SYS_KSU_PACKAGE` → `ksud late-load --package-name`）；
+   管理面假定内核已把本应用当管理器（`Natives.isManager`）。
+
+## 6. 构建
+
+```sh
+./gradlew :app:assembleDebug                    # 宿主 + 管理面
+./gradlew :manager:manager:testDebugUnitTest    # 模块解析单测
+```
+
+included build 的 Android SDK 从它自己的 `local.properties` 解析；
+`third_party/manager/settings.gradle.kts` 在文件缺失时会从宿主镜像一次（该文件被 gitignore）。
+设置 `ANDROID_HOME` 同样有效。
+
+## 7. 三个页签
+
+| 页签 | 数据来源 | 写入 |
+| --- | --- | --- |
+| 状态 | `Natives`：版本、内核/管理器 UAPI、安全模式、后置加载、LKM、su 兼容、umount、隐藏 SELinux；`Os.uname()`；`/sys/fs/selinux/enforce`；模块数 | 只读 |
+| 超级用户 | 已安装应用 + `Natives.getAppProfile(pkg, uid).allowSu`（默认隐藏系统应用，可搜索） | `Natives.setAppProfile(...copy(allowSu = …))` |
+| 模块 | `ksud module list`（JSON），SAF 选包 → `ksud module install`，开关 → `module enable|disable`，卸载、单模块动作 | `ksud` CLI |
+
+## 8. 待办
+
+| 项 | 说明 |
+| --- | --- |
+| `APP-02` 真机门禁 | 状态屏与超级用户屏 PASS（见 `docs/analysis/device-gates/APP-02.md`）；模块 zip 安装/开关、以及给另一个应用授权 root 仍待测。 |
+| T1 身份 | 用模块自己的 `Natives.isManager` / `su -c 'id -u'` 是最干净的内核认管理器证据。 |
+| T2 签名绑定 | 若内核同时绑 APK 签名，`setAppProfile`/模块操作会失败，R1 就退回自建 `.ko`。 |
+| 仓库拆分 | 把该目录复制到 `ghostlock-manager` 仓，换成仓自带的 `settings.gradle.kts`，宿主依赖锁定到提交号。 |

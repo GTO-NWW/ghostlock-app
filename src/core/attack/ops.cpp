@@ -241,6 +241,7 @@ namespace ghostlock::attack {
             "SAFE_MODE=%d\n"
             "KSUD='%s'\n"
             "MANAGER='%s'\n"
+            "KO_DIR='%s'\n"
             "echo \"[*] root script start uid=$(id -u) euid=$(id -u)\" >\"$LOG\"\n"
             "chmod 644 \"$LOG\" 2>/dev/null\n"
             "echo \"[*] seccomp=$(grep Seccomp /proc/self/status 2>/dev/null | tr '\\n' ' ')\" >>\"$LOG\"\n"
@@ -359,7 +360,10 @@ namespace ghostlock::attack {
             "  echo '[!] cannot create policy dump' >>\"$LOG\"\n"
             "  exit 1\n"
             "}\n"
-            "trap 'rm -f \"$POLICY\"; dump_debug' EXIT\n"
+            /* Diagnostic: a shell that stops reading its script mid-way reports
+             * here with rc=0 (end of script from its point of view), which is how
+             * the post-load steps went missing in APP-01 run 20261130-101045. */
+            "trap 'MAIN_RC=$?; echo \"[*] main script exit rc=$MAIN_RC\" >>\"$LOG\"; rm -f \"$POLICY\"; dump_debug' EXIT\n"
             "prepare_policy() {\n"
             "  cat /sys/fs/selinux/policy >\"$POLICY\" || return 1\n"
             "  HEADER=$(od -An -tx1 -N24 \"$POLICY\" | tr -d ' \\n')\n"
@@ -402,46 +406,58 @@ namespace ghostlock::attack {
             "done\n"
             "echo \"[*] policy fixup rc=$FIXUP_RC\" >>\"$LOG\"\n"
             "if [ \"$FIXUP_RC\" -eq 0 ]; then\n"
-            "# load_policy ok: late-load (module init re-enforces); already-loaded restores below\n"
-            "if grep -q kernelsu /proc/modules 2>/dev/null; then\n"
+            /* Everything that has to be captured is written *before* the module
+             * load: ksud restarts the manager right after late-load returns and
+             * takes this shell (same cgroup) with it, so only the writes that
+             * happen before that point are guaranteed (see APP-01). */
+            "echo \"[*] selinux tail: enforce=$(cat /sys/fs/selinux/enforce 2>/dev/null) label=$(cat /proc/self/attr/current 2>/dev/null) uid=$(id -u)\" >>\"$LOG\"\n"
+            "echo \"[*] cgroup=$(cat /proc/self/cgroup 2>/dev/null) ppid=$PPID pid=$$\" >>\"$LOG\"\n"
+            "dump_debug\n"
+            /* /proc/modules does not list the module on this device (probe line
+             * below records both views), so also ask sysfs before paying for a
+             * late-load that ends in another manager restart. */
+            "MOD_SYSFS=no; [ -d /sys/module/kernelsu ] && MOD_SYSFS=yes\n"
+            "MOD_LIST=no; if grep -q kernelsu /proc/modules 2>/dev/null; then MOD_LIST=yes; fi\n"
+            "echo \"[*] module probe: sysfs=$MOD_SYSFS modules=$MOD_LIST\" >>\"$LOG\"\n"
+            /* Everything that follows the load runs in a detached worker
+             * (sys_root_tail.sh) that *waits for the module* instead of
+             * continuing this shell: ksud's manager restart takes the app cgroup
+             * with it, and this shell was also observed to stop reading its own
+             * script right after the load (trap line above). The worker owns the
+             * manager identity write, the userspace stages and the probes. */
+            "if [ \"$MOD_SYSFS\" = yes ] || [ \"$MOD_LIST\" = yes ]; then\n"
             "  KSU_ALREADY=1\n"
-            "  echo \"[*] kernelsu already loaded; skipping late-load\" >>\"$LOG\"\n"
             "else\n"
             "  KSU_ALREADY=0\n"
-            "  if [ ! -x \"$KSUD\" ]; then\n"
-            "    echo '[!] ksud missing; cannot late-load' >>\"$LOG\"\n"
-            "    exit 1\n"
-            "  fi\n"
-            "  echo \"[*] late-load kmi=$KMI manager=$MANAGER\" >>\"$LOG\"\n"
-            "  chmod 755 \"$KSUD\" 2>/dev/null\n"
-            /* --package-name is the manager identity the module keeps; without it
-             * ksud falls back to its build-time default and the pre-installed
-             * KernelSU app becomes the manager instead of this one. */
-            "  if [ -n \"$MANAGER\" ]; then\n"
-            "    \"$KSUD\" late-load --kmi \"$KMI\" --package-name \"$MANAGER\" >>\"$LOG\" 2>&1\n"
+            "fi\n"
+            "export KSU_ALREADY\n"
+            "echo \"[*] tail spawn: bytes=$(wc -c <\"$HOME_DIR/sys_root_tail.sh\" 2>/dev/null) already=$KSU_ALREADY\" >>\"$LOG\"\n"
+            "setsid /system/bin/sh \"$HOME_DIR/sys_root_tail.sh\" >>\"$LOG\" 2>&1 &\n"
+            "echo \"[*] tail worker pid=$!\" >>\"$LOG\"\n"
+            "if [ \"$KSU_ALREADY\" = 1 ]; then\n"
+            "  echo \"[*] kernelsu already loaded; skipping module load\" >>\"$LOG\"\n"
+            "else\n"
+            "  if [ -x \"$KSUD\" ]; then\n"
+            "    chmod 755 \"$KSUD\" 2>/dev/null\n"
+            /* Our own kernelsu.ko (CONFIG_KSU_DEBUG) carries the manager-appid
+             * parameter; `ksud late-load` in the worker then only runs the
+             * userspace stages because the module is already present. */
+            "    KO=\"$KO_DIR/${KMI}_kernelsu.ko\"\n"
+            "    if [ -f \"$KO\" ]; then\n"
+            /* sys_keep_permissive: module init defers its setenforce(true) to this
+             * script (see third_party/kernelsu/ko/README.md); otherwise the
+             * "kernel" domain cannot write the app data dir, the sysfs parameter or
+             * even exec toybox applets, and the userspace stages never run. */
+            "      \"$KSUD\" insmod \"$KO\" allow_shell=0 sys_keep_permissive=1 >>\"$LOG\" 2>&1\n"
+            "      echo \"[*] insmod exit=$? ko=$KO\" >>\"$LOG\"\n"
+            "    else\n"
+            "      echo \"[!] no ko for kmi=$KMI; falling back to the embedded module\" >>\"$LOG\"\n"
+            "    fi\n"
             "  else\n"
-            "    \"$KSUD\" late-load --kmi \"$KMI\" >>\"$LOG\" 2>&1\n"
+            "    echo '[!] ksud missing; cannot load the module' >>\"$LOG\"\n"
             "  fi\n"
-            "  echo \"[*] late-load exit=$?\" >>\"$LOG\"\n"
             "fi\n"
-            "echo \"[*] temp su uid=$(id -u); watching kernelsu.ko\" >>\"$LOG\"\n"
-            "KSU_READY=0\n"
-            "for i in $(seq 1 50); do\n"
-            "  if grep -q kernelsu /proc/modules 2>/dev/null; then KSU_READY=1; break; fi\n"
-            "  sleep 0.1\n"
-            "done\n"
-            "echo \"[*] selinux tail: enforce=$(cat /sys/fs/selinux/enforce 2>/dev/null) label=$(cat /proc/self/attr/current 2>/dev/null)\" >>\"$LOG\"\n"
-            "dump_debug\n"
-            "if [ \"$KSU_READY\" -ne 1 ]; then\n"
-            "  echo '[!] KernelSU module not loaded' >>\"$LOG\"\n"
-            "  exit 1\n"
-            "fi\n"
-            "echo '[+] KernelSU module loaded' >>\"$LOG\"\n"
-            "if [ \"$KSU_ALREADY\" -eq 1 ]; then\n"
-            "  echo \"[*] kernelsu already loaded; restoring enforcing\" >>\"$LOG\"\n"
-            "  echo 1 > /sys/fs/selinux/enforce 2>/dev/null\n"
-            "  echo \"[*] enforce restore: now=$(cat /sys/fs/selinux/enforce 2>/dev/null) label=$(cat /proc/self/attr/current 2>/dev/null)\" >>\"$LOG\"\n"
-            "fi\n"
+            "echo \"[*] main script done\" >>\"$LOG\"\n"
             "else\n"
             "  echo '[!] fixup failed; SELinux left permissive' >>\"$LOG\"\n"
             "fi\n"
@@ -454,6 +470,7 @@ namespace ghostlock::attack {
             session::g_exploit_session.profile.safe_mode() ? 1 : 0,
             (config::runtime_config_snapshot().ksud_path.c_str()),
             (config::runtime_config_snapshot().ksu_manager_package.c_str()),
+            (config::runtime_config_snapshot().ksu_ko_dir.c_str()),
             (config::runtime_config_snapshot().debug_dir.c_str()));
         if (n < 0 || n >= static_cast<int32_t>(script.size())) {
             pr_warning("root script too long\n");
@@ -466,6 +483,204 @@ namespace ghostlock::attack {
         chmod((config::runtime_config_snapshot().root_script_path.c_str()), 0755);
         pr_info("root script written path=%s bytes=%d\n", (config::runtime_config_snapshot().root_script_path.c_str()),
                 n);
+    }
+
+    /* Detached post-load worker (see the "tail spawn" block in the root script).
+     * It waits for the module instead of inheriting the load's side effects, so
+     * the manager identity and the userspace stages survive the manager restart
+     * that ends the first shell. */
+    void write_root_tail_script(void) {
+        std::string script(8192, '\0');
+        std::string tail_path = config::runtime_config_snapshot().home_dir + "/sys_root_tail.sh";
+        support::UniqueFd sfd(open(tail_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0755));
+        if (!sfd.valid()) {
+            pr_warning("open root tail script failed path=%s errno=%d\n", tail_path.c_str(), errno);
+            return;
+        }
+
+        /* ksud's late-load ends with `am force-stop <package>` + `am start` to give
+         * the manager a fresh ksu fd. Our management surface already gets one by
+         * running in its own process (`:manager`, created after the load), and the
+         * restart cannot come back on this ROM: `am` reports `Can't find service:
+         * activity` (rc=20) from this domain, so the force-stop only dropped the UI
+         * to the launcher. Naming a placeholder package keeps the app alive. */
+        const std::string manager_package = config::runtime_config_snapshot().ksu_manager_package;
+        const std::string restart_target = manager_package.empty() ? std::string() : manager_package + ".keepalive";
+        int32_t n = snprintf(
+            script.data(), script.size(),
+            "#!/system/bin/sh\n"
+            "HOME_DIR='%s'\n"
+            "LOG='%s'\n"
+            "KSUD='%s'\n"
+            "MANAGER='%s'\n"
+            "RESTART_TARGET='%s'\n"
+            "DEBUG_DIR='%s'\n"
+            "KVER=$(uname -r | cut -d. -f1-2)\n"
+            "AVER=$(uname -r | grep -o 'android[0-9]*' | head -1)\n"
+            "KMI=\"${AVER}-${KVER}\"\n"
+            /* Manager appid = uid %% KSU_PER_USER_RANGE, taken from our own data
+             * dir (ksud's debug.rs does the same through /data/data/<pkg>). */
+            "APPID=$(stat -c %%u \"$HOME_DIR\" 2>/dev/null)\n"
+            "if [ -z \"$APPID\" ] && [ -n \"$MANAGER\" ]; then APPID=$(stat -c %%u \"/data/data/$MANAGER\" 2>/dev/null); fi\n"
+            "if [ -n \"$APPID\" ]; then APPID=$((APPID %% 100000)); fi\n"
+            "echo \"[*] tail start pid=$$ ppid=$PPID appid=$APPID\" >>\"$LOG\"\n"
+            /* Diagnostics for the premature shell exit in APP-01 20261130-101045:
+             * record what the first shell's script looked like from here. */
+            "echo \"[*] tail: main script $(wc -c <\"$HOME_DIR/sys_root.sh\" 2>/dev/null) bytes\" >>\"$LOG\"\n"
+            "i=0\n"
+            "while [ \"$i\" -lt 150 ]; do\n"
+            "  if [ -d /sys/module/kernelsu ] || grep -q kernelsu /proc/modules 2>/dev/null; then break; fi\n"
+            "  sleep 0.2\n"
+            "  i=$((i + 1))\n"
+            "done\n"
+            /* Identity first: the parameter is root-only, and the management
+             * surface is useless until the kernel knows this app as manager. */
+            /* The module's init ends with setenforce(true) and runs *after* the
+             * module becomes visible in /sys/module and /proc/modules, so a single
+             * "read enforce, drop if 1" right here raced with it: we dropped, the
+             * init re-enforced, and every later write (app data dir, even the
+             * parameter, whose access(2) check SELinux gates) failed with EACCES.
+             * Dropping and verifying in a short loop covers that window. */
+            "PARAM=/sys/module/kernelsu/parameters/ksu_debug_manager_appid\n"
+            "set_manager_appid() {\n"
+            "  if [ -z \"$APPID\" ]; then echo '[!] manager appid unknown' >>\"$LOG\"; return 1; fi\n"
+            "  n=0\n"
+            "  while [ \"$n\" -lt 30 ]; do\n"
+            "    echo 0 > /sys/fs/selinux/enforce 2>/dev/null\n"
+            "    echo \"$APPID\" > \"$PARAM\" 2>/dev/null\n"
+            "    NOW=$(cat \"$PARAM\" 2>/dev/null)\n"
+            "    if [ \"$NOW\" = \"$APPID\" ]; then break; fi\n"
+            "    sleep 0.1\n"
+            "    n=$((n + 1))\n"
+            "  done\n"
+            "  if [ \"$NOW\" = \"$APPID\" ]; then\n"
+            "    echo \"[*] manager appid=$APPID now=$NOW tries=$n\" >>\"$LOG\"\n"
+            "  else\n"
+            "    echo \"[!] manager appid write failed want=$APPID now=$NOW enforce=$(cat /sys/fs/selinux/enforce 2>/dev/null) param=$(ls -l \"$PARAM\" 2>&1)\" >>\"$LOG\"\n"
+            "  fi\n"
+            "}\n"
+            "set_manager_appid\n"
+            /* The userspace stages (ksud install, sepolicy, stage scripts) are what
+             * makes `su` and the module CLI work, so they are skipped only when a
+             * previous run in this boot already completed them (/system/bin/su is
+             * the marker ksud install leaves behind). */
+            /* The marker is the daemon ksud install leaves behind: KernelSU v3.3.1
+             * does not create /system/bin/su (su is a su_compat virtual path), so
+             * checking it kept this at 1 forever. Module loaded *and* /data/adb/ksud
+             * present means the stages already ran in this boot; a fresh boot has
+             * KSU_ALREADY=0, so the stages still run once per boot. */
+            "if [ \"$KSU_ALREADY\" = 1 ] && [ -x /data/adb/ksud ]; then WILL_LATE_LOAD=0; else WILL_LATE_LOAD=1; fi\n"
+            /* Enforcing restore. The userspace stages run in the daemonized ksud,
+             * which moves itself into the root cgroup and outlives both this shell
+             * and the manager restart that ends the run, so the flip happens in a
+             * detached child that leaves the app cgroup first and waits for that
+             * daemon to disappear. Flipping while the stages run breaks them:
+             * "kernel" cannot write /data/adb (or the app data dir) once enforcing
+             * is on, which is what kept /system/bin/su from ever being installed. */
+            "( echo $$ > /sys/fs/cgroup/cgroup.procs 2>/dev/null\n"
+            "  n=0\n"
+            "  if [ \"$WILL_LATE_LOAD\" = 1 ]; then\n"
+            "    while [ \"$n\" -lt 40 ]; do\n"
+            "      pgrep -f 'libksud.so late-load' >/dev/null 2>&1 && break\n"
+            "      sleep 0.1\n"
+            "      n=$((n + 1))\n"
+            "    done\n"
+            "    n=0\n"
+            "    while [ \"$n\" -lt 80 ]; do\n"
+            "      pgrep -f 'libksud.so late-load' >/dev/null 2>&1 || break\n"
+            "      sleep 0.25\n"
+            "      n=$((n + 1))\n"
+            "    done\n"
+            "  fi\n"
+            /* The daemon finishes its stages in well under a second on a stock
+             * device (logcat: late-load start 43.119 -> manager restart 43.164),
+             * and pgrep can miss a process that short. A fixed grace period is the
+             * reliable part; the wait above only stretches it when stages are slow
+             * (a module install). */
+            "  sleep 2\n"
+            /* The daemon restarts the manager app at the end of its stages, and the
+             * reboot here is the last writer of the identity: the module's own
+             * init/observer passes (track_throne) can invalidate or overwrite it in
+             * between, and a "not the manager" UI is the symptom. Writing it once
+             * more after the restart, while still permissive, is idempotent. */
+            "  set_manager_appid\n"
+            "  dmesg 2>/dev/null | grep -iE 'manager|appid' | tail -8 | sed 's/^/[*] kmsg /' >>\"$LOG\"\n"
+            "  echo \"[*] enforce restore: stages=$WILL_LATE_LOAD waited=$((n / 4))s ksud=$( [ -f /data/adb/ksud ] && echo yes || echo no)\" >>\"$LOG\"\n"
+            "  echo 1 > /sys/fs/selinux/enforce 2>/dev/null\n"
+            ") >/dev/null 2>&1 &\n"
+            "echo \"[*] enforce restorer pid=$!\" >>\"$LOG\"\n"
+            "if [ \"$WILL_LATE_LOAD\" = 0 ]; then\n"
+            "  echo \"[*] kernelsu already loaded and installed; skipping late-load\" >>\"$LOG\"\n"
+            "elif [ -x \"$KSUD\" ]; then\n"
+            "  echo \"[*] late-load kmi=$KMI manager=$MANAGER restart=$RESTART_TARGET\" >>\"$LOG\"\n"
+            /* --package-name is the manager app ksud restarts at the end of the
+             * userspace stages; --kmi keeps the KMI detection ours. Pointing it at
+             * the placeholder keeps our own process alive: the restart is there to
+             * give the manager a fresh ksu fd, which our `:manager` process already
+             * gets by being created after the load, while the force-stop it starts
+             * with only succeeded in dropping the UI to the launcher (the follow-up
+             * `am start` cannot reach the activity service from this domain —
+             * `cmd: Can't find service: activity`, rc=20). */
+            "  if [ -n \"$RESTART_TARGET\" ]; then\n"
+            "    \"$KSUD\" late-load --kmi \"$KMI\" --package-name \"$RESTART_TARGET\" >>\"$LOG\" 2>&1\n"
+            "  else\n"
+            "    \"$KSUD\" late-load --kmi \"$KMI\" >>\"$LOG\" 2>&1\n"
+            "  fi\n"
+            "  LOAD_RC=$?\n"
+            "  echo \"[*] late-load exit=$LOAD_RC\" >>\"$LOG\"\n"
+            "  if [ \"$LOAD_RC\" -ne 0 ]; then\n"
+            "    echo '[!] KernelSU module not loaded' >>\"$LOG\"\n"
+            "    exit 1\n"
+            "  fi\n"
+            "else\n"
+            "  echo '[!] ksud missing; cannot late-load' >>\"$LOG\"\n"
+            "  exit 1\n"
+            "fi\n"
+            "echo '[+] KernelSU module loaded' >>\"$LOG\"\n"
+            /* ksud's userspace stages run here; re-assert the identity in case
+             * something along the way invalidated it (track_throne). */
+            "set_manager_appid\n"
+            "MOD_READY=no\n"
+            "for i in $(seq 1 10); do\n"
+            "  if [ -d /sys/module/kernelsu ] || grep -q kernelsu /proc/modules 2>/dev/null; then MOD_READY=yes; break; fi\n"
+            "  sleep 0.1\n"
+            "done\n"
+            "MOD_SYSFS=no; [ -d /sys/module/kernelsu ] && MOD_SYSFS=yes\n"
+            "MOD_LIST=no; if grep -q kernelsu /proc/modules 2>/dev/null; then MOD_LIST=yes; fi\n"
+            "echo \"[*] module probe after load: ready=$MOD_READY sysfs=$MOD_SYSFS modules=$MOD_LIST\" >>\"$LOG\"\n"
+            /* The manager's JNI bridge caches get_info/driver fd once per process, so
+             * it must only be asked after the module exists. Recording the boot id we
+             * loaded the module in lets the app decide without asking (and lets the
+             * same process report correctly right after the run). */
+            "if [ \"$MOD_READY\" = yes ]; then\n"
+            "  BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)\n"
+            "  if [ -n \"$BOOT_ID\" ]; then\n"
+            "    echo \"$BOOT_ID\" > \"$HOME_DIR/ksu-module-boot\"\n"
+            "    chmod 644 \"$HOME_DIR/ksu-module-boot\" 2>/dev/null\n"
+            "  fi\n"
+            "  echo \"[*] module marker boot=$BOOT_ID\" >>\"$LOG\"\n"
+            "fi\n"
+            /* Full log snapshot: the dump ran before the load, so its copy holds
+             * only the pre-load lines. Kept inside the permissive window because
+             * /storage is not writable from this domain once enforcing is back. */
+            "if [ -n \"$DEBUG_DIR\" ]; then cp \"$LOG\" \"$DEBUG_DIR/ksu.log\" 2>/dev/null; fi\n"
+            "echo \"[*] script tail done\" >>\"$LOG\"\n",
+            (config::runtime_config_snapshot().home_dir.c_str()),
+            (config::runtime_config_snapshot().ksu_log_path.c_str()),
+            (config::runtime_config_snapshot().ksud_path.c_str()),
+            (config::runtime_config_snapshot().ksu_manager_package.c_str()),
+            restart_target.c_str(),
+            (config::runtime_config_snapshot().debug_dir.c_str()));
+        if (n < 0 || n >= static_cast<int32_t>(script.size())) {
+            pr_warning("root tail script too long\n");
+            return;
+        }
+        if (write(sfd.get(), script.data(), static_cast<size_t>(n)) != n) {
+            pr_warning("write root tail script failed errno=%d\n", errno);
+        }
+        sfd.reset();
+        chmod(tail_path.c_str(), 0755);
+        pr_info("root tail script written path=%s bytes=%d\n", tail_path.c_str(), n);
     }
 
     /* Find a task through perf sample records. */

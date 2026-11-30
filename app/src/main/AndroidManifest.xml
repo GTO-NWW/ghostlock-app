@@ -3,6 +3,16 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Dropping the `:manager` process after a run (see ManagerActivity): the
+         effect is dispatched from the UI, so a missing declaration is not a
+         silent failure but a SecurityException on the main thread. -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+    <!-- The superuser screen has to list *every* installed app: since Android 11
+         `getInstalledApplications` only returns packages the caller may see, so
+         without this permission most of the device is missing from the allowlist
+         UI. (The `<queries>` block below is a different mechanism — it exists for
+         the Shizuku version line, not for enumeration.) -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <!-- Only Shizuku is looked up by package name (version line in the status card).
          The root manager is this app itself, so no other package is queried. -->
     <queries>
@@ -36,6 +46,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- The KernelSU management surface runs in its own process: the JNI
+             bridge caches the kernel driver descriptor per process, so it must
+             be created after the module was loaded (see ManagerActivity). -->
+        <activity
+            android:name=".ui.ManagerActivity"
+            android:exported="false"
+            android:label="@string/manager_settings"
+            android:process=":manager" />
         <!-- ksud restarts the manager through a fixed component name
              `<managerPackage>/me.weishu.kernelsu.ui.MainActivity` once the module
              is live. This alias keeps that restart pointing at our home screen

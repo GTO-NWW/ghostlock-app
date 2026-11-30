@@ -3,6 +3,8 @@
     <string name="app_name">System Service</string>
     <string name="action_run">Run</string>
     <string name="action_running">Running…</string>
+    <string name="manager_settings">KernelSU manager</string>
+    <string name="manager_settings_summary">Superuser grants, modules, and kernel status</string>
     <string name="advanced_settings">Advanced options</string>
     <string name="advanced_settings_summary">Profiles, debug logs, and test settings</string>
     <string name="about">About</string>

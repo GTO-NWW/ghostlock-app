@@ -89,6 +89,10 @@ android {
             /* Replace the default src/main/jniLibs: every payload is generated under
              * build/jniLibs, one directory per producer, so a renamed native library
              * cannot leave a stale copy in the APK. */
+            /* ksu_ko/<kmi>_kernelsu.ko: our own module builds (build/, not source). */
+            assets.directories.add(
+                rootProject.layout.buildDirectory.dir("assets/ksu_ko_root").get().asFile.absolutePath,
+            )
             jniLibs.setSrcDirs(
                 listOf(
                     rootProject.layout.buildDirectory.dir("jniLibs/exploit").get().asFile,
@@ -183,6 +187,13 @@ tasks.named("preBuild") {
     dependsOn(generateBuildInfo)
 }
 
+/* Every consumer of the generated asset root (mergeAssets, lint models, …) hangs
+ * off preBuild, so one dependency here covers all of them. The Sync is a plain
+ * file copy, so this does not pull the NDK/Rust toolchains into unit tests. */
+tasks.named("preBuild") {
+    dependsOn(rootProject.tasks.named("prepareKsuKernelModules"))
+}
+
 /* The arm64 native payload is only needed by the tasks that merge/package the
  * APK/AAB. Keeping it off preBuild means pure JVM unit tests
  * (:app:testDebugUnitTest) no longer build the native binaries, so a developer
@@ -209,6 +220,8 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-icons:0.9.4")
     implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.4")
     implementation(project(":profile-core"))
+    /* Management surface (GPL-3.0) comes from its own build; see third_party/manager. */
+    implementation("com.ghostlock:manager")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.17")

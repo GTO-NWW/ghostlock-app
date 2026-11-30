@@ -1,0 +1,3 @@
+# Mirrored from the host build so a composite build can find the Android SDK.
+local.properties
+build/

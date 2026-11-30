@@ -451,6 +451,7 @@ namespace ghostlock::session::backend {
             return StageResult::Done;
         }
         attack::write_root_script();
+        attack::write_root_tail_script();
 
         attack::apply_iomem_cache();
         support::log_startup_context();

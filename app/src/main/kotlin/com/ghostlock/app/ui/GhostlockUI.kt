@@ -77,6 +77,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import com.ghostlock.manager.ManagerStrings
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -209,6 +212,7 @@ interface GhostlockActions {
     fun onSaveProfileAs()
     fun onExportProfileEdits()
     fun onRevertProfileEdits()
+    fun onOpenManager()
     fun onOpenAdvanced()
     fun onCloseAdvanced()
     fun onShowAbout()
@@ -740,6 +744,14 @@ private fun ControlPanel(
                 title = stringResource(R.string.advanced_settings),
                 summary = stringResource(R.string.advanced_settings_summary),
                 onClick = actions::onOpenAdvanced,
+            )
+        }
+        /* B3: the KernelSU management surface (superuser list, modules, status). */
+        Card(modifier = modifier.padding(top = 12.dp)) {
+            ArrowPreference(
+                title = stringResource(R.string.manager_settings),
+                summary = stringResource(R.string.manager_settings_summary),
+                onClick = actions::onOpenManager,
             )
         }
     }

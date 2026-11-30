@@ -1,5 +1,6 @@
 package com.ghostlock.app.ui
 
+import android.app.ActivityManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -112,6 +113,12 @@ class MainActivity : ComponentActivity() {
                     ?.setPrimaryClip(ClipData.newPlainText("ghostlock-log", effect.text))
             }
 
+            /* A run may have happened after the management surface was opened;
+             * that process is still holding the pre-load bridge answer, so drop
+             * it and let the next open start clean. */
+            GhostlockEffect.ResetManagerProcess -> getSystemService(ActivityManager::class.java)
+                ?.killBackgroundProcesses(packageName)
+
             is GhostlockEffect.KeepScreenAwake -> if (effect.enabled) {
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             } else {
@@ -121,6 +128,9 @@ class MainActivity : ComponentActivity() {
             GhostlockEffect.OpenShizuku -> packageManager
                 .getLaunchIntentForPackage(SHIZUKU_PACKAGE)
                 ?.let(::startActivity)
+
+            GhostlockEffect.OpenManager -> startActivity(Intent(this, ManagerActivity::class.java))
+
         }
     }
 
@@ -204,6 +214,8 @@ private fun GhostlockRoute(
             override fun onSaveProfileAs() = viewModel.onSaveProfileAs()
             override fun onExportProfileEdits() = viewModel.onExportProfileEdits()
             override fun onRevertProfileEdits() = viewModel.onRevertProfileEdits()
+            /* Separate process on purpose — see ManagerActivity. */
+            override fun onOpenManager() = onEffect(GhostlockEffect.OpenManager)
             override fun onOpenAdvanced() = viewModel.onOpenAdvanced()
             override fun onCloseAdvanced() = viewModel.onCloseAdvanced()
             override fun onShowAbout() = viewModel.onShowAbout()

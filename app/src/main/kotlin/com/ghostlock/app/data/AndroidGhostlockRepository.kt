@@ -3,6 +3,8 @@ package com.ghostlock.app.data
 import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Context
+import android.media.MediaScannerConnection
+import android.os.Environment
 import android.os.Build
 import android.provider.MediaStore
 import androidx.core.content.edit
@@ -23,6 +25,9 @@ import com.ghostlock.app.domain.repository.ProfileConfigController
 import com.ghostlock.app.shizuku.ShizukuExploitRunner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -69,6 +74,11 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
          * per-run log nobody can classify. Keep the tail anyway once it is this
          * old, otherwise the next run's cleanup silently loses it. */
         const val StaleRunLogAgeMs = 10L * 60L * 1000L
+        /* ksud restarts the manager about a second after late-load, while the
+         * root script still has its module/enforce poll to finish: wait for the
+         * writer instead of reading the tail once. */
+        const val TailWaitMs = 12_000L
+        const val TailPollMs = 250L
         fun ksuLogName(runStamp: Long) = "$KsuLogPrefix$runStamp.log"
 
         /* Every run's stdout/stderr is redirected here (export or not), so the
@@ -522,38 +532,54 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
 
     /**
      * ksud force-stops the manager (= this app) right after `late-load`, so a
-     * finished run can never archive its own tail. The root script survives
-     * (uid 0) and writes the verdict into the per-run KernelSU log, which this
-     * adopts on the next launch: copy it next to a folder of its own, report
-     * the verdict, then drop the orphan so it is not adopted twice.
+     * finished run cannot archive its own tail: it dies before the log sheet is
+     * closed. The per-run KernelSU log keeps whatever the root script managed to
+     * write, which this adopts on the next launch: copy it into the run's own
+     * folder, report the verdict, then drop the orphan so it is not adopted
+     * twice.
      */
-    override suspend fun adoptFinishedRunLogs(onLine: (String) -> Unit): Int = withContext(Dispatchers.IO) {
+    override suspend fun adoptFinishedRunLogs(onLine: (String) -> Unit): Int =
+        adoptionLock.withLock { adoptRunLogs(onLine) }
+
+    /* initialize() and the first onResume() both ask for adoption; without the
+     * lock they archive the same orphan twice (two sys-handoff logs). */
+    private val adoptionLock = Mutex()
+
+    private suspend fun adoptRunLogs(onLine: (String) -> Unit): Int = withContext(Dispatchers.IO) {
+        /* Adoption runs before any run opens a log file, so its own report has
+         * to reach logcat as well (`adb logcat -s GhostLock`). */
+        val report: (String) -> Unit = { line ->
+            android.util.Log.i("GhostLock", line.removePrefix("<k> "))
+            onLine(line)
+        }
         val settings = debugSettings()
         val orphans = filesDir.listFiles { file ->
             file.isFile && file.name.startsWith(KsuLogPrefix) && file.name.endsWith(".log")
-        }?.sortedBy { it.name } ?: return@withContext 0
+        }?.sortedBy { it.name } ?: emptyList<File>()
+        report(
+            "<k> adoption: ${orphans.size} per-run log(s) in ${filesDir.name}, " +
+                "export=${settings.exportEnabled} to ${settings.exportLocation}",
+        )
+        orphans.forEach { file ->
+            report("<k> adoption: candidate ${file.name} ${file.length()}B mtime=${archiveStamp(file.lastModified())}")
+        }
         var adopted = 0
-        val now = System.currentTimeMillis()
         for (file in orphans) {
-            val text = runCatching { file.readText() }.getOrNull() ?: continue
-            val started = file.lastModified()
+            val text = awaitRunLogTail(file, report) ?: continue
+            /* The run stamp in the file name is the moment the run started, i.e.
+             * the folder the run itself used; the mtime is only the last write. */
+            val started = file.name.removePrefix(KsuLogPrefix).removeSuffix(".log").toLongOrNull()
+                ?: file.lastModified()
             val verdict = RunLogTail.verdict(text)
-            val stale = now - started > StaleRunLogAgeMs
-            if (verdict == null && !stale) {
-                /* Still running, or killed so early that the script never wrote
-                 * anything: keep it and look again on the next foreground. */
-                onLine("<k> adoption: ${file.name} has no verdict yet")
-                continue
-            }
             val summary = verdict?.let(RunLogTail::describe) ?: "no verdict"
-            onLine("<k> previous run finished after the manager restart: $summary")
+            report("<k> previous run finished after the manager restart: $summary")
             var archived = !settings.exportEnabled
             if (settings.exportEnabled) {
                 val archive = DebugAttackLog.open(
                     appContext, "handoff", settings.exportLocation, at = started,
                 )
                 if (archive == null) {
-                    onLine("<k> adoption: cannot create an archive for ${file.name}")
+                    report("<k> adoption: cannot create an archive for ${file.name}")
                 } else {
                     try {
                         archive.append(
@@ -570,14 +596,49 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
                         archive.close()
                     }
                     archived = true
-                    onLine("<k> recovered log: ${archive.folderPath}/${archive.displayName}")
+                    report("<k> recovered log: ${archive.folderPath}/${archive.displayName}")
                 }
             }
+            /* The script writes its kernel dump into that folder itself, but a
+             * force-stopped run never got to index it: scan it now. */
+            scanRunFolder(settings.exportLocation, started, report)
             /* Only drop the orphan once its content is somewhere else. */
             if (archived && runCatching { file.delete() }.getOrDefault(false)) adopted++
         }
-        adoptFallbackDump(settings, onLine)
+        adoptFallbackDump(settings, report)
+        report("<k> adoption done: $adopted run log(s) recovered")
         adopted
+    }
+
+    /**
+     * Reads a per-run log once the script has finished writing it: complete
+     * (`script tail done`), verdict present and file quiet, or too old to ever
+     * change again. Returns null while the run is still in flight, so the next
+     * foreground retries instead of dropping the tail.
+     */
+    private suspend fun awaitRunLogTail(file: File, onLine: (String) -> Unit): String? {
+        var text = runCatching { file.readText() }.getOrNull() ?: return null
+        if (RunLogTail.verdict(text) == null &&
+            System.currentTimeMillis() - file.lastModified() > StaleRunLogAgeMs
+        ) {
+            /* Abandoned long ago, nothing more will arrive: keep what is there. */
+            return text
+        }
+        val deadline = System.currentTimeMillis() + TailWaitMs
+        var previous: String? = null
+        while (true) {
+            if (text.contains(RunLogTail.Done)) return text
+            if (text == previous && RunLogTail.verdict(text) != null) return text
+            if (System.currentTimeMillis() >= deadline) break
+            previous = text
+            delay(TailPollMs)
+            text = runCatching { file.readText() }.getOrNull() ?: return null
+        }
+        if (RunLogTail.verdict(text) == null) {
+            onLine("<k> adoption: ${file.name} has no verdict yet")
+            return null
+        }
+        return text
     }
 
     /**
@@ -585,9 +646,17 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
      * archive directory is not writable (uid 0 but the app's SELinux label).
      * Single slot, so one adoption per launch; flattened into sidecars.
      */
-    private fun adoptFallbackDump(settings: DebugSettings, onLine: (String) -> Unit) {
+    private suspend fun adoptFallbackDump(settings: DebugSettings, onLine: (String) -> Unit) {
         val dumpDir = File(filesDir, FallbackDumpDirectory)
-        if (!dumpDir.isDirectory) return
+        if (!dumpDir.isDirectory) {
+            onLine("<k> adoption: no $FallbackDumpDirectory directory")
+            return
+        }
+        /* Same race as the log tail: the script may still be copying dmesg. */
+        if (System.currentTimeMillis() - dumpDir.lastModified() < TailWaitMs) {
+            awaitDirectorySettled(dumpDir)
+        }
+        var archived = !settings.exportEnabled
         if (settings.exportEnabled) {
             val archive = DebugAttackLog.open(
                 appContext, "dump", settings.exportLocation, at = dumpDir.lastModified(),
@@ -609,10 +678,53 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
                     if (archive.writeSidecar("pstore-${file.name}", file.readBytes())) copied++
                 }
                 archive.close()
+                archived = true
                 onLine("<k> recovered kernel dump: ${archive.folderPath} ($copied file(s))")
+            } else {
+                onLine("<k> adoption: cannot create an archive for $FallbackDumpDirectory")
             }
         }
-        runCatching { dumpDir.deleteRecursively() }
+        if (archived) runCatching { dumpDir.deleteRecursively() }
+    }
+
+    /* Waits until a freshly written directory stops growing (three quiet polls),
+     * or gives up so a stuck writer cannot block start-up. */
+    private suspend fun awaitDirectorySettled(dir: File) {
+        val deadline = System.currentTimeMillis() + TailWaitMs
+        var last = -1L
+        var quiet = 0
+        while (System.currentTimeMillis() < deadline) {
+            val size = runCatching { dir.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
+                .getOrDefault(last)
+            if (size == last) {
+                if (++quiet >= 3) return
+            } else {
+                quiet = 0
+                last = size
+            }
+            delay(TailPollMs)
+        }
+    }
+
+    /**
+     * Asks MediaStore to index the files the root script dropped into a run
+     * folder. A run that ksud force-stopped never reached `DebugAttackLog.close`,
+     * so without this its dump stays invisible to file managers and adb pull.
+     */
+    private fun scanRunFolder(location: String, runStamp: Long, report: (String) -> Unit) {
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(runStamp))
+        val dir = File(Environment.getExternalStorageDirectory(), "$location/$stamp")
+        if (!dir.isDirectory) return
+        val paths = dir.listFiles()
+            ?.filter { it.isFile && (it.name.endsWith(".log") || it.name.endsWith(".txt")) }
+            ?.map { it.absolutePath }
+            .orEmpty() + dir.resolve("pstore").listFiles().orEmpty().filter { it.isFile }
+            .map { it.absolutePath }
+        if (paths.isEmpty()) return
+        report("<k> adoption: indexing ${paths.size} file(s) in run folder $stamp")
+        runCatching {
+            MediaScannerConnection.scanFile(appContext, paths.toTypedArray(), null, null)
+        }
     }
 
     /* Local time of the recovered run, so the archive header dates the run and
@@ -776,9 +888,14 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
                     /* Manager identity: this app owns the loaded module, so the
                      * root script passes this package to `ksud late-load`. */
                     environment()["SYS_KSU_PACKAGE"] = appContext.packageName
+                    /* Our own kernelsu.ko (CONFIG_KSU_DEBUG) so the kernel can
+                     * accept this app as the manager; see KernelModules. */
+                    environment()["SYS_KSU_KO_DIR"] =
+                        KernelModules.prepare(appContext, workDir, release).absolutePath
                 }
             onLog("<b> starting native: ${binary.absolutePath}")
             resetRunState()
+            val runStartedAt = System.currentTimeMillis()
             try {
                 val nativeCode = runProcess(
                     command,
@@ -787,6 +904,12 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
                     stdin = profileBlob,
                     frameStdin = true,
                     onProcess = { processRef.set(it) },
+                )
+                /* logcat trace: 137 here means the native was SIGKILLed from
+                 * outside (system OOM-killer / lmkd), 0 means it ran to the end. */
+                android.util.Log.i(
+                    "GhostLock",
+                    "native exit=$nativeCode elapsed=${System.currentTimeMillis() - runStartedAt}ms",
                 )
                 onLog("<b> native exited code=$nativeCode")
                 nativeCode

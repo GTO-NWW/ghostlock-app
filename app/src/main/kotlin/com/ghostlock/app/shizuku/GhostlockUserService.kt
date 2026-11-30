@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Process
 import androidx.annotation.Keep
 import com.ghostlock.app.BuildConfig
+import com.ghostlock.app.data.KernelModules
 import com.ghostlock.app.data.NativeProfileDocument
 import java.io.File
 import java.io.RandomAccessFile
@@ -104,6 +105,12 @@ class GhostlockUserService(private val context: Context) : IGhostlockUserService
                         /* Manager identity: this app owns the loaded module, so
                          * the root script passes this package to `ksud late-load`. */
                         environment()["SYS_KSU_PACKAGE"] = context.packageName
+                        /* Own kernelsu.ko build (CONFIG_KSU_DEBUG): the kernel only
+                         * treats an app as manager when the module keeps the
+                         * manager-appid parameter. */
+                        environment()["SYS_KSU_KO_DIR"] =
+                            KernelModules.prepare(context, workDir, System.getProperty("os.version").orEmpty())
+                                .absolutePath
                     }
                     .start()
                     .let { process ->

@@ -37,6 +37,7 @@ namespace ghostlock::attack {
     void slab_drain(void) {}
 
     void write_root_script(void) {}
+    void write_root_tail_script(void) {}
 
     uintptr_t perf_find_task(void) { return 0; }
 

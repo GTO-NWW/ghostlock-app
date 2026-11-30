@@ -27,6 +27,11 @@ namespace ghostlock::config {
          * passes its own package (it is the manager); empty keeps the upstream
          * default, so `--load-prebuilt-profile` CLI runs are unchanged. */
         std::string ksu_manager_package;
+        /* Directory holding our own kernelsu.ko per KMI (SYS_KSU_KO_DIR). The
+         * vendored module is built with CONFIG_KSU_DEBUG so the manager appid can
+         * be set at runtime; empty falls back to `ksud late-load`'s embedded
+         * official module, which pins the manager to me.weishu.kernelsu. */
+        std::string ksu_ko_dir;
         /* Kernel-log dump directory from --dump-kernel-log; empty disables the dump. */
         std::string debug_dir;
 

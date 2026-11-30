@@ -145,6 +145,16 @@ tasks.register<Sync>("prepareGhostlockJniLibs") {
     }
 }
 
+/* Our own kernelsu.ko builds (CONFIG_KSU_DEBUG, one per KMI, see
+ * third_party/kernelsu/ko/README.md). Packaged as assets under ksu_ko/ so the app
+ * can hand the matching KMI to `ksud insmod`; the root script then writes
+ * /sys/module/kernelsu/parameters/ksu_debug_manager_appid with the app's uid. */
+tasks.register<Sync>("prepareKsuKernelModules") {
+    description = "prepareKsuKernelModules"
+    from("third_party/kernelsu/ko") { include("*.ko") }
+    into(layout.buildDirectory.dir("assets/ksu_ko_root/ksu_ko"))
+}
+
 /* Vendored KernelSU userspace (third_party/kernelsu/<version>). `libksud.so` is the
  * executable that late-loads the module, `libkernelsu.so` is the JNI bridge used by
  * the management surface; both must reach the APK's nativeLibraryDir unchanged. */

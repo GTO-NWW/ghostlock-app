@@ -17,6 +17,8 @@ internal object RunLogTail {
     const val Loaded = "[+] KernelSU module loaded"
     const val AlreadyLoaded = "[+] KernelSU already loaded"
     const val Failed = "[!] KernelSU module not loaded"
+    /* Last line the script writes, i.e. the only proof the tail is complete. */
+    const val Done = "[*] script tail done"
 
     enum class Verdict { Loaded, Failed }
 
