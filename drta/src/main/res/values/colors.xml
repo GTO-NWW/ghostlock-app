@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+<!--        <color name="primary">#006FFD</color>-->
+<!--        <color name="primary_variant">#0056C7</color>-->
+<!--        <color name="second">#00D4FF</color>-->
+<!--        <color name="second_variant">#00A3C7</color>-->
+
+
+<!--        <color name="primary_night">#82B1FF</color>-->
+<!--        <color name="primary_variant_night">#006FFD</color>-->
+<!--        <color name="second_night">#80EAFF</color>-->
+<!--        <color name="second_variant_night">#00D4FF</color>-->
+
+    <color name="primary">@color/photonLightGrey05</color>
+    <color name="primary_variant">@color/photonLightGrey05</color>
+    <color name="second">@color/photonLightGrey05</color>
+    <color name="second_variant">@color/photonLightGrey05</color>
+
+    <color name="primary_night">@color/photonLightGrey05</color>
+    <color name="primary_variant_night">@color/photonLightGrey05</color>
+    <color name="second_night">@color/photonLightGrey05</color>
+    <color name="second_variant_night">@color/photonLightGrey05</color>
+
+
+    <color name="blakc_theme">#121212</color>
+
+    <!--    <color name="black">#FF000000</color>-->
+    <color name="black">#FF121212</color>
+    <color name="white">#FFF0F4FF</color>
+    <color name="photonLightGrey05">#fffbfbfe</color>
+    <color name="photonLightGrey20">#fff0f0f4</color>
+    <color name="photonLightGrey30">#ffe0e0e6</color>
+    <color name="photonDarkGrey90">#ff15141a</color>
+
+    <!-- DRTA BLACK LABEL 设计稿色板 -->
+    <color name="drta_bg">#FF090A0B</color>
+    <color name="drta_bg_soft">#FF101113</color>
+    <color name="drta_panel">#FF141517</color>
+    <color name="drta_panel_alt">#FF121315</color>
+    <color name="drta_panel_deep">#FF17181A</color>
+    <color name="drta_line">#FF292A2C</color>
+    <color name="drta_line_soft">#FF35312B</color>
+    <color name="drta_gold">#FFD6B778</color>
+    <color name="drta_gold_bright">#FFEAD5A4</color>
+    <color name="drta_gold_dim">#FFA99B7E</color>
+    <color name="drta_gold_deep">#FF6E5934</color>
+    <color name="drta_gold_pale">#FFEAD6AD</color>
+    <color name="drta_text">#FFF1EFE9</color>
+    <color name="drta_muted">#FF8B8D92</color>
+    <color name="drta_muted_soft">#FF85878A</color>
+    <color name="drta_muted_deep">#FF5F6165</color>
+    <color name="drta_green">#FF8ABFAC</color>
+    <color name="drta_segment_bg">#FF17181A</color>
+    <color name="drta_segment_active">#FF393328</color>
+
+    <color name="fuel_blue_start">#5856D6</color>
+    <color name="fuel_blue_end">#6E6BE8</color>
+    <color name="profit_green">#00A870</color>
+    <color name="text_gray_light">#999999</color>
+    <color name="bg_main">#F8F9FB</color>
+    <color name="fuel_policy_row_even">#FBFCFF</color>
+    <color name="fuel_policy_row_odd">#F5F7FB</color>
+    <color name="photonGrey20">#ededf0</color>
+    <color name="photonLightGrey10">#fff9f9fb</color>
+    <color name="neutral_faded_normal_theme">@color/photonGrey20</color>
+    <color name="fx_mobile_surface">@color/photonLightGrey10</color>
+    <color name="fx_mobile_layer_color_3">@color/photonLightGrey20</color>
+    <color name="fx_mobile_text_color_primary">@color/photonDarkGrey90</color>
+</resources>

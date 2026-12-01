@@ -19,7 +19,7 @@ suggestions: a profile may omit them and the shipped default applies. See
 
 ## Where the files live
 
-Built-in profiles live in `app/src/main/assets/kernel_profiles/`:
+Built-in profiles live in `ghostlock/src/main/assets/kernel_profiles/`:
 
 - `index.conf`: the list of built-in kernels. New profiles must be added here.
 - `<uname-r>.conf`: one complete profile per kernel. The `release` entry in
@@ -54,7 +54,7 @@ Field meanings, the required-field matrix, and validation rules are in the
    [6.12](templates/kernel-6.12.template.md).
 
 3. **Copy it into a new profile.**
-   Copy the template to `app/src/main/assets/kernel_profiles/<uname-r>.conf`.
+   Copy the template to `ghostlock/src/main/assets/kernel_profiles/<uname-r>.conf`.
    The file name must match `release`, then fill in the required fields.
 
 4. **Extract the offsets.**
@@ -100,7 +100,7 @@ Field meanings, the required-field matrix, and validation rules are in the
    Add a `{release, file}` entry, then validate and build:
 
    ```sh
-   jq . app/src/main/assets/kernel_profiles/index.conf
+   jq . ghostlock/src/main/assets/kernel_profiles/index.conf
    (cd tools/extract_rs && cargo test)
    ./gradlew clean :app:assembleDebug
    ```

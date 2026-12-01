@@ -50,7 +50,7 @@ Use this table as the checklist.
 ### 1. Register the route
 
 Register the same token and wire value on both sides. `src/core/tests/route_catalog_test.cpp` and
-`app/src/test/.../RouteCatalogAgreementTest.kt` assert the same list. Missing either side makes the tests fail.
+`ghostlock/src/test/.../RouteCatalogAgreementTest.kt` assert the same list. Missing either side makes the tests fail.
 
 ### 2. Add private parameters, if needed
 
@@ -143,7 +143,7 @@ make -C src ghostlock            # Device binary
 make -C src native-host-tests    # Host unit tests
 make -C src lint-tidy            # clang-tidy (0 findings)
 python3 tools/cmp_disasm.py <baseline> build/native/ghostlock
-./gradlew :app:testDebugUnitTest --offline
+./gradlew :ghostlock:testDebugUnitTest --offline
 ```
 
 Finally, run once on a device: cold device, fixed CPU pair, and KernelSU not loaded. Confirm that the component

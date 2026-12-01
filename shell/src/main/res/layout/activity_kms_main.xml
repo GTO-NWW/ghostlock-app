@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+        xmlns:tools="http://schemas.android.com/tools"
+        xmlns:shellApp="http://schemas.android.com/apk/res-auto"
+        android:id="@+id/main"
+        tools:ignore="MissingConstraints"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        tools:context=".MainActivity">
+
+    <TextView
+            android:id="@+id/tvUserName"
+            shellApp:layout_constraintEnd_toEndOf="parent"
+            shellApp:layout_constraintStart_toStartOf="parent"
+            shellApp:layout_constraintTop_toTopOf="parent"
+            android:gravity="center"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:text="Login" />
+
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_marginTop="40dp"
+            shellApp:layout_constraintEnd_toEndOf="parent"
+            shellApp:layout_constraintStart_toStartOf="parent"
+            shellApp:layout_constraintTop_toTopOf="parent"
+            android:id="@+id/start"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+
+        <androidx.constraintlayout.helper.widget.Flow
+                android:layout_width="0dp"
+                shellApp:layout_constraintEnd_toEndOf="parent"
+                shellApp:constraint_referenced_ids="startPoker, startAppdome,startPilot, startBubble,startUpdate,startProps,startInject,startAA"
+                shellApp:flow_wrapMode="chain"
+                shellApp:layout_constraintStart_toStartOf="parent"
+                shellApp:layout_constraintTop_toTopOf="parent"
+                android:layout_height="wrap_content" />
+
+
+        <Button
+                android:id="@+id/startAppdome"
+                android:layout_width="wrap_content"
+                android:layout_height="60dp"
+                android:visibility="gone"
+                android:text="appdome" />
+
+        <Button
+                android:id="@+id/startPoker"
+                android:layout_width="wrap_content"
+                android:layout_height="60dp"
+                android:text="poker" />
+
+        <Button
+                android:id="@+id/startPilot"
+                android:layout_width="wrap_content"
+                android:layout_height="60dp"
+                android:visibility="gone"
+                android:text="pilot" />
+
+        <Button
+                android:id="@+id/startBubble"
+                android:layout_width="wrap_content"
+                android:layout_height="60dp"
+                android:visibility="gone"
+                android:text="bubble" />
+
+
+        <Button
+                android:id="@+id/startAA"
+                android:layout_width="wrap_content"
+                android:layout_height="60dp"
+                android:text="AA" />
+
+        <Button
+                android:id="@+id/startInject"
+                android:layout_width="wrap_content"
+                android:layout_height="60dp"
+                android:visibility="gone"
+                android:text="注入测试" />
+
+        <Button
+                android:id="@+id/startUpdate"
+                android:layout_width="wrap_content"
+                android:layout_height="60dp"
+                android:text="更新" />
+
+        <Button
+                android:id="@+id/startProps"
+                android:layout_width="wrap_content"
+                android:layout_height="60dp"
+                android:text="系统属性" />
+
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+
+    <ScrollView
+            android:id="@+id/shell_log_scroll"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:background="#111111"
+            android:fillViewport="true"
+            android:scrollbars="vertical"
+            shellApp:layout_constraintBottom_toBottomOf="parent"
+            shellApp:layout_constraintEnd_toEndOf="parent"
+            shellApp:layout_constraintStart_toStartOf="parent"
+            shellApp:layout_constraintTop_toBottomOf="@id/start">
+
+        <TextView
+                android:id="@+id/shell_log"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:padding="8dp"
+                android:textColor="#C8E6C9"
+                android:textIsSelectable="true"
+                android:textSize="12sp"
+                tools:text="shell log" />
+    </ScrollView>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

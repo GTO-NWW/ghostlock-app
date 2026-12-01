@@ -24,7 +24,7 @@ dependencies {
 tasks.register<JavaExec>("exportKernelProfiles") {
     description = "Serialize bundled HOCON kernel profiles into v2 .bin documents"
     group = "build"
-    val profilesDir = rootProject.layout.projectDirectory.dir("app/src/main/assets/kernel_profiles")
+    val profilesDir = rootProject.layout.projectDirectory.dir("ghostlock/src/main/assets/kernel_profiles")
     val outputDir = rootProject.layout.buildDirectory.dir("kernel-profiles")
     inputs.dir(profilesDir)
     outputs.dir(outputDir)

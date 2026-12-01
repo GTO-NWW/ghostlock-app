@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Used by this module's own code, so the host app does not have to know about
+         them: HTTP log sinks / AutoClickHttp, bubble notifications, floating windows. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <application>
+        <!-- AppCompatActivity needs an AppCompat/Material theme; without this the host
+             application theme (Theme.GhostLock, a DeviceDefault theme) makes onCreate throw. -->
+        <activity
+                android:name=".MainActivity"
+                android:theme="@style/Theme.DRTA" />
+        <activity
+                android:name=".bubble.BubbleActivity"
+                android:allowEmbedded="true"
+                android:documentLaunchMode="always"
+                android:excludeFromRecents="true"
+                android:exported="false"
+                android:resizeableActivity="true"
+                android:theme="@style/Theme.DRTA" />
+        <activity
+                android:name=".bubble.BubbleTrampoline"
+                android:excludeFromRecents="true"
+                android:exported="true"
+                android:noHistory="true"
+                android:taskAffinity=""
+                android:theme="@style/Theme.BubbleTrampoline" />
+    </application>
+</manifest>

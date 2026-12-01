@@ -67,16 +67,20 @@ See `AGENTS.md` and §8 for commands.
 ### 2.1 Three layers and dependency direction
 
 ```
-app/ (Kotlin, UI/domain/data/shizuku)
+ghostlock/ (Android library: Kotlin UI/domain/data/shizuku, res, assets, jniLibs)
   │  ProcessBuilder (not JNI): write GLK1 to stdin, collect logs from stdout/stderr, report the result through the exit code
   ▼
 src/core/ (C++23 executable ELF)     tools/extract_rs/ (Rust offline extractor)
+app/ (host APK: applicationId, signing, ABI splits, R8; depends on :ghostlock)
 ```
 
 - Cross-layer contracts are limited to processes, files, stdin/stdout, exit codes, and GLK1/HOCON profile text. New cross-layer state must go through
   a profile or file. Do not invent environment variables; see §3.1.
 - Kotlin layers: `ui → domain → data`. Platform I/O is allowed only in `data/`. `shizuku/` is an execution-entry variant,
   not a place for business rules.
+- `:ghostlock` is an `com.android.library`: everything the UI needs (code, resources, assets, native payloads,
+  `BuildConfig` fields) belongs there. `:app` is a thin `com.android.application` and may hold only host identity and
+  packaging concerns. Do not move code into `:app` to reach application-only APIs; keep the library self-contained.
 - Native namespace layers: `ghostlock::{route,session,memory,attack,race,support,profile}`.
   All includes are relative to `src/core`, as in `#include "route/..."`, so ownership is visible at the call site.
 
@@ -256,7 +260,7 @@ and ported `kernelsnitch` code. New exceptions must be included in a plan docume
   with 0 findings expected. Explain category-wide exclusions in `.clang-tidy` comments. Use inline `NOLINT` for individual false positives.
 - Static/global objects: only trivial destruction is allowed. Dynamic initialization requires a clear reason.
 
-### 6.2 Kotlin (`app/`)
+### 6.2 Kotlin (`ghostlock/`)
 
 - Follow the official Kotlin Coding Conventions: 4 spaces, trailing commas, expression bodies, modifier order, and naming rules.
   Additional project conventions:
@@ -296,7 +300,7 @@ See §1.5. Each batch has an independently verifiable commit sequence. Commit me
 1. **Host unit tests**, `make -C src native-host-tests`, 26 tests: fixed vectors, lifecycles, geometry boundaries,
    and agreement between both sides. New data structures and routes require tests registered in `NATIVE_HOST_TESTS`.
    A feature change without corresponding tests is incomplete.
-2. **Kotlin unit tests**, `./gradlew :app:testDebugUnitTest`, and **Rust tests**, `cargo test --release`.
+2. **Kotlin unit tests**, `./gradlew :ghostlock:testDebugUnitTest`, and **Rust tests**, `cargo test --release`.
 3. **Shape comparison**, for attack-path changes only; see §8.2.
 4. **Device gate**, §8.3.
 

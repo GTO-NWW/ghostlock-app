@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                    android:startColor="?attr/toolbarStartGradient"
+                    android:endColor="?attr/toolbarEndGradient"
+                    android:angle="45"
+                    android:type="linear"
+                    android:centerColor="?attr/toolbarCenterGradient" />
+        </shape>
+    </item>
+    <item android:gravity="bottom">
+        <shape android:shape="rectangle">
+            <size android:height="1dp" />
+            <solid android:color="?attr/neutralFaded" />
+        </shape>
+    </item>
+</layer-list>

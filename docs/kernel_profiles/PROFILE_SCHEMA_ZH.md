@@ -2,7 +2,7 @@
 
 > English: [PROFILE_SCHEMA.md](PROFILE_SCHEMA.md)
 
-本文是 `app/src/main/assets/kernel_profiles/` 下 profile 的参考：字段含义、路由、
+本文是 `ghostlock/src/main/assets/kernel_profiles/` 下 profile 的参考：字段含义、路由、
 校验规则，以及配置在 Kotlin 与 native 之间的流转。
 
 > 适配新内核的操作步骤见 [README_ZH.md](README_ZH.md)；`execution` 调优默认值见

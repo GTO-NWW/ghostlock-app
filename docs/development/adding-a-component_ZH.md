@@ -51,7 +51,7 @@ GhostLock 的执行链由 `Pipeline<Frontend, Backend, Middleware>` 在编译期
 ### 1. 注册 route
 
 两侧登记同一个 token 与 wire 值。`src/core/tests/route_catalog_test.cpp` 与
-`app/src/test/.../RouteCatalogAgreementTest.kt` 断言同一列表，任何一边漏改都会失败。
+`ghostlock/src/test/.../RouteCatalogAgreementTest.kt` 断言同一列表，任何一边漏改都会失败。
 
 ### 2. 私有参数（可选）
 
@@ -143,7 +143,7 @@ make -C src ghostlock            # 真机二进制
 make -C src native-host-tests    # 主机单元测试
 make -C src lint-tidy            # clang-tidy（0 findings）
 python3 tools/cmp_disasm.py <baseline> build/native/ghostlock
-./gradlew :app:testDebugUnitTest --offline
+./gradlew :ghostlock:testDebugUnitTest --offline
 ```
 
 最后在真机跑一次（冷机、固定 CPU 对、KernelSU 未加载），确认组件被选中、写验证通过，并按

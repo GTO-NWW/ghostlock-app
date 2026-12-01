@@ -18,7 +18,7 @@ class Sog10ProfileCoreRegressionTest {
 
     @Test
     fun `SOG10 profile keeps explicit nulls and round trips through GLK1`() {
-        val profiles = File(repoRoot(), "app/src/main/assets/kernel_profiles")
+        val profiles = File(repoRoot(), "ghostlock/src/main/assets/kernel_profiles")
         val builtin = parse(File(profiles, "$release.conf"))
         assertTrue(builtin.containsKey("kernel_phys_load"))
         assertNull(builtin["kernel_phys_load"])
@@ -97,7 +97,7 @@ class Sog10ProfileCoreRegressionTest {
     private fun repoRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
         repeat(5) {
-            if (File(current, "app/src/main/assets/kernel_profiles").isDirectory) return current
+            if (File(current, "ghostlock/src/main/assets/kernel_profiles").isDirectory) return current
             current = current.parentFile ?: error("cannot locate repository root")
         }
         error("cannot locate repository root")

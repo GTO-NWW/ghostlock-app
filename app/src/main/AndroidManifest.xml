@@ -1,66 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+        xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Dropping the `:manager` process after a run (see ManagerActivity): the
-         effect is dispatched from the UI, so a missing declaration is not a
-         silent failure but a SecurityException on the main thread. -->
-    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
-    <!-- The superuser screen has to list *every* installed app: since Android 11
-         `getInstalledApplications` only returns packages the caller may see, so
-         without this permission most of the device is missing from the allowlist
-         UI. (The `<queries>` block below is a different mechanism — it exists for
-         the Shizuku version line, not for enumeration.) -->
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
-    <!-- Only Shizuku is looked up by package name (version line in the status card).
-         The root manager is this app itself, so no other package is queried. -->
-    <queries>
-        <package android:name="moe.shizuku.privileged.api" />
-    </queries>
+    <!-- 宿主 application 身份在 :app 里定死：:drta 与 :ghostlock 两个库都声明了
+         android:name / theme / roundIcon，值不同，不给 tools:replace 就是 merger 冲突。
+
+         - name：com.mmbox.xbrowser.App（drta 业务 Application）。它继承
+           GhostlockApplication，因为 GhostLock 的 MainActivity 会
+           `application as GhostlockApplication` 取仓库；Shell/base 初始化也在这里。
+         - theme：Theme.PokerGPT（Material3 AppCompat 基类）。drta 里没写 theme 的
+           AppCompatActivity（如 zxing 的 CaptureActivity）依赖它，GhostLock 的
+           Compose 界面在它下面同样可以跑。
+         - icon / label / roundIcon：业务身份（drta 的 @mipmap/ic_launcher、
+           @string/app_name = BLACK）。 -->
     <application
-        android:name=".GhostlockApplication"
-        android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher"
-        android:supportsRtl="true"
-        android:theme="@style/Theme.GhostLock">
-        <provider
-            android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="${applicationId}.shizuku"
-            android:enabled="true"
-            android:exported="true"
-            android:multiprocess="false"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
-        <service
-            android:name=".shizuku.GhostlockUserService"
-            android:exported="false"
-            tools:ignore="Instantiatable" />
+            android:name="com.mmbox.xbrowser.App"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:supportsRtl="true"
+            android:theme="@style/Theme.PokerGPT"
+            tools:replace="android:name,android:roundIcon,android:theme">
+
+        <!-- 宿主只保留两个入口图标：业务入口（:drta 的 SplashActivity，见库清单）和下面这个
+             调试入口。GhostLock 自己的 LAUNCHER intent-filter 在这里摘掉，它的界面由调试入口
+             按钮显式启动（com.ghostlock.app.ui.MainActivity，exported 仍为 true）。 -->
         <activity
-            android:name=".ui.MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|mnc|colorMode|density|fontScale|fontWeightAdjustment|keyboard|layoutDirection|locale|mcc|navigation|smallestScreenSize|touchscreen|uiMode"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize">
+                android:name="com.ghostlock.app.ui.MainActivity"
+                android:exported="true">
+            <!-- 只摘掉 LAUNCHER 过滤器，activity 本身仍 exported，调试入口按钮直接拉它。 -->
+            <intent-filter tools:node="remove">
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+                android:name="com.yhpl.app.MainActivity"
+                android:exported="true"
+                android:label="GhostLock Harness"
+                android:theme="@android:style/Theme.DeviceDefault.DayNight" >
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- The KernelSU management surface runs in its own process: the JNI
-             bridge caches the kernel driver descriptor per process, so it must
-             be created after the module was loaded (see ManagerActivity). -->
-        <activity
-            android:name=".ui.ManagerActivity"
-            android:exported="false"
-            android:label="@string/manager_settings"
-            android:process=":manager" />
-        <!-- ksud restarts the manager through a fixed component name
-             `<managerPackage>/me.weishu.kernelsu.ui.MainActivity` once the module
-             is live. This alias keeps that restart pointing at our home screen
-             instead of failing with ActivityNotFound. -->
-        <activity-alias
-            android:name="me.weishu.kernelsu.ui.MainActivity"
-            android:exported="true"
-            android:targetActivity=".ui.MainActivity" />
     </application>
+
 </manifest>

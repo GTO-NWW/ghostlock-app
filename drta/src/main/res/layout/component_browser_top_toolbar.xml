@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mozilla.components.browser.toolbar.BrowserToolbar
+        xmlns:android="http://schemas.android.com/apk/res/android"
+        xmlns:shellApp="http://schemas.android.com/apk/res-auto"
+        android:layout_gravity="top"
+        android:id="@+id/toolbar"
+        android:background="@drawable/toolbar_background_top"
+        android:focusable="true"
+        android:elevation="@dimen/browser_fragment_toolbar_elevation"
+        android:focusableInTouchMode="true"
+        android:clickable="true"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/browser_toolbar_height" />

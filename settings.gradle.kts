@@ -1,5 +1,8 @@
 @file:Suppress("UnstableApiUsage")
 
+include(":app")
+
+
 pluginManagement {
     repositories {
         google {
@@ -24,6 +27,16 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+        /* ShiplyPro SDK (com.tencent.shiply) and the pinned com.tencent:mmkv:1.0.22 it
+         * pulls in are published on Tencent's public CNB package registry, not Maven
+         * Central. Content-filtered to the com.tencent group so every other dependency
+         * keeps using the two upstream repositories. */
+        maven {
+            url = uri("https://maven.cnb.cool/tencent-tds/shiply-public/-/packages/")
+            mavenContent {
+                includeGroupAndSubgroups("com.tencent")
+            }
+        }
     }
 }
 
@@ -34,5 +47,7 @@ includeBuild("third_party/manager") {
         substitute(module("com.ghostlock:manager")).using(project(":manager"))
     }
 }
-include(":app")
+include(":ghostlock")
 include(":profile-core")
+include(":shell")
+include(":drta")

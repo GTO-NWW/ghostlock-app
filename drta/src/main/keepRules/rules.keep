@@ -1,0 +1,27 @@
+# Drta 业务库的 R8 规则（AGP 会把 src/main/keepRules 下的所有文件合并进 R8）。
+# 只有宿主开了 release 优化 / minify 时才会用到，debug 包不受影响。
+
+# 1) 可选集成的 missing class
+#    fastjson 的字节码里引用 guava / joda / awt / moneta / springfox / jersey 这些
+#    非 Android 依赖；:shell 的 Shiply(rdelivery) 引用腾讯 beacon。宿主都没有引入，
+#    不 suppress 时 R8 的 missing-class 检查会直接失败。
+-dontwarn com.alibaba.fastjson.**
+-dontwarn com.google.common.**
+-dontwarn java.awt.**
+-dontwarn javax.money.**
+-dontwarn org.javamoney.moneta.**
+-dontwarn org.joda.time.**
+-dontwarn springfox.**
+-dontwarn javax.ws.rs.**
+-dontwarn org.glassfish.jersey.**
+-dontwarn com.tencent.beacon.**
+
+# 2) Gson 反射模型（Retrofit converter-gson 用字段名映射 JSON）
+#    混淆字段名会让 release 包的响应解析静默变成 null，所以整个 model 包保留。
+-keep class com.mmbox.xbrowser.user.data.model.** { *; }
+
+# 3) 反射 / 序列化需要的通用属性，以及 fastjson 注解字段。
+-keepattributes Signature, InnerClasses, EnclosingMethod
+-keepclassmembers,allowobfuscation class * {
+    @com.alibaba.fastjson.annotation.JSONField <fields>;
+}

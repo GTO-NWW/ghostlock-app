@@ -8,17 +8,23 @@ KernelSU 模块加载。内核按精确 `uname -r` 匹配 HOCON profile，未匹
 
 | 层        | 位置                | 说明                                                                                       |
 | --------- | ------------------- | ------------------------------------------------------------------------------------------ |
-| Android   | `app/`              | Kotlin/Compose UI、HOCON profile 解析/合并/覆盖、Shizuku UserService、日志                 |
+| Android   | `ghostlock/`        | `com.android.library`：Kotlin/Compose UI、HOCON profile 解析/合并/覆盖、Shizuku UserService、日志、`res`/`assets`/`jniLibs` |
+| APK 宿主  | `app/`              | `com.android.application`：只保留 `applicationId`/签名/splits/R8/`versionCode`，`implementation(project(":ghostlock"))` |
 | Native    | `src/core/`         | C++23 攻击 runtime，产物 `build/native/ghostlock`                                          |
 | Extractor | `tools/extract_rs/` | Rust；boot.img / OTA / URL → `--format conf`（flatten GLK profile）/ `--format json`（v1） |
 | Manager   | `third_party/manager/` | GPL-3.0 管理面（included build）：三屏、`me.weishu.kernelsu.Natives` JNI 桥、模块 CLI 封装 |
 
+- 模块边界：`ghostlock/`（`com.android.library`，namespace `com.ghostlock.app`）持有全部代码、`res`、
+  `assets`、`jniLibs` 与 `BuildConfig.NATIVE_LIB_NAME`/`VERSION_*`；`app/`（`com.android.application`，
+  namespace `com.yhpl.app`）只声明 `applicationId`（`-PappId=` 覆盖，默认仍是中性的 `com.sys.service`）、
+  签名、ABI splits、R8 与宿主版本号。库的 `application`/activity/provider/service/theme 经 manifest 合并
+  进 APK；Shizuku 的 keep 规则在 `ghostlock/consumer-rules.pro`（随 AAR 走）；库 `minSdk` 31，宿主不得更低。
 - Native 不是 JNI：可执行 ELF，打包名由 Gradle 属性 `nativeLibName` 决定（默认 `libsys.so`），
   由 Kotlin `ProcessBuilder` 启动。
   CLI：`--sys-app-call`（stdin GLK1）/ `--load-prebuilt-profile <bin>`
   （无参数的 v1 `offsets.json` 入口已移除）。入口细节见
   `docs/analysis/native-entrypoint-plan.md`（git 历史）。
-- 内置 profile 在 `app/src/main/assets/kernel_profiles/`：`index.conf` 索引、
+- 内置 profile 在 `ghostlock/src/main/assets/kernel_profiles/`：`index.conf` 索引、
   `<uname-r>.conf` 每 release 一份、`execution-*.conf` 公共/分 route 调参、
   `credential-6x.conf`、`kernelsnitch-6x.conf`。格式为 HOCON（支持 `include`）。
 - 组件模型：frontend（`root_child`；`umh_forward` 占位不可用）× backend（`cve_2026_43499`；
@@ -36,8 +42,8 @@ make -C src lint-tidy                 # clang-tidy，要求 0 findings
 ANDROID_NDK_HOME=... make -C src      # NDK 未自动探测时的显式写法
 
 # Android / 提取器 / 管理面
-./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleDebug          # 宿主 APK（合并 :ghostlock）
+./gradlew :ghostlock:testDebugUnitTest # GhostLock 库单测（基线 3 个既有失败）
 ./gradlew :manager:manager:testDebugUnitTest   # 管理面解析单测（included build）
 ./gradlew exportKernelProfiles        # 生成 GLK1 .bin 到 build/kernel-profiles/
 (cd tools/extract_rs && cargo test --release)

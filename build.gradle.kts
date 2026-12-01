@@ -2,6 +2,7 @@ import java.util.Properties
 
 plugins {
     id("com.android.application") version "9.1.0" apply false
+    id("com.android.library") version "9.1.0" apply false
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.20" apply false
     id("org.jetbrains.kotlin.jvm") version "2.4.20" apply false
 }
@@ -44,13 +45,25 @@ private fun resolveNdkDir(): String {
     throw GradleException("NDK not found; set ANDROID_NDK_HOME or ndk.dir in local.properties")
 }
 
-/* L1 identity knobs. Defaults are the neutral names (this app was never released
- * under the development name); `-PappId=` / `-PnativeLibName=` override them per build. */
-private fun neutralAppId(): String =
-    (findProperty("appId") as String?)?.takeIf(String::isNotBlank) ?: "com.sys.service"
-
+/* `-PnativeLibName=` overrides the packaged ELF name per build; the default is the
+ * neutral name (this app was never released under the development name). */
 private fun neutralNativeLibName(): String =
     (findProperty("nativeLibName") as String?)?.takeIf(String::isNotBlank) ?: "libsys.so"
+
+/* Single source of truth for the version: :ghostlock is an Android library, so it has
+ * no versionCode/versionName of its own and generates BuildConfig fields from these
+ * values instead, while :app uses them for the manifest-visible version. */
+val sharedVersionName = "1.2"
+val sharedVersionCode = runCatching {
+    providers.exec {
+        commandLine("git", "rev-list", "--count", "HEAD")
+    }.standardOutput.asText.get().trim().toInt()
+}.getOrElse {
+    logger.warn("git rev-list failed (${it.message}); versionCode falls back to 1")
+    1
+}
+extra["ghostlockVersionName"] = sharedVersionName
+extra["ghostlockVersionCode"] = sharedVersionCode
 
 private data class NdkTools(val clang: String, val ar: String)
 

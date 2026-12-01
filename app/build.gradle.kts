@@ -1,107 +1,52 @@
-@file:Suppress("UnstableApiUsage")
-
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.util.Properties
 
+/* The host APK. All GhostLock code, resources, assets and native payloads live in
+ * :ghostlock (com.android.library); this module owns only what an application must
+ * own: identity (applicationId), signing, ABI splits and R8 packaging. */
 plugins {
-    id("com.android.application")
+    alias(libs.plugins.android.application)
+    /* Needed by the androidTest harness activity (@Composable), same as :ghostlock. */
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Keep this module's output under the repository-root build/ directory.
+// Keep this module's output under the repository-root build/ directory, so one
+// root `clean` resets the whole tree (declared before android {} so AGP's default
+// proguard files land in the same tree).
 layout.buildDirectory.set(rootProject.layout.buildDirectory.dir("app"))
 
+val appVersionName = rootProject.extra["ghostlockVersionName"] as String
+val appVersionCode = rootProject.extra["ghostlockVersionCode"] as Int
+
 val appName = "GhostLock"
-val appVersionName = "1.2"
 
 /* L1 identity: neutral by default (nothing was ever released under the development
- * name), overridable per build with -PappId= / -PnativeLibName=. The native library
- * name reaches Kotlin as BuildConfig.NATIVE_LIB_NAME, so the exec path has one source. */
+ * name), overridable per build with -PappId=. */
 val appId = (findProperty("appId") as String?)?.takeIf(String::isNotBlank) ?: "com.sys.service"
-val nativeLibName = (findProperty("nativeLibName") as String?)?.takeIf(String::isNotBlank) ?: "libsys.so"
-
-val gitVersionCode = runCatching {
-    providers.exec {
-        commandLine("git", "rev-list", "--count", "HEAD")
-    }.standardOutput.asText.get().trim().toInt()
-}.getOrElse {
-    logger.warn("git rev-list failed (${it.message}); versionCode falls back to 1")
-    1
-}
-
-val buildInfoSrc = layout.buildDirectory.dir("generated/source/buildInfo")
-
-val generateBuildInfo = tasks.register("generateBuildInfo") {
-    description = "generateBuildInfo"
-    val outputDirectory = buildInfoSrc
-    outputs.dir(outputDirectory)
-    // Always rewrite so the debug UI shows the timestamp of the installed build.
-    outputs.upToDateWhen { false }
-    doLast {
-        val directory = outputDirectory.get().asFile.resolve("com/ghostlock/app")
-        directory.mkdirs()
-        // CPP-BUILD-02: this task is the only writer of the directory, so any
-        // other file is a stale duplicate that must not reach the Kotlin build.
-        directory.listFiles()?.forEach { stale -> if (stale.isFile) stale.delete() }
-        val timeMillis = System.currentTimeMillis()
-        val label = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
-            .format(Date(timeMillis))
-        directory.resolve("BuildInfo.kt").writeText(
-            buildString {
-                appendLine("package com.ghostlock.app")
-                appendLine()
-                appendLine("/** Generated per build; shown only by debug builds. */")
-                appendLine("object BuildInfo {")
-                appendLine("    const val BUILD_TIME_EPOCH_MILLIS: Long = ${timeMillis}L")
-                appendLine("    const val BUILD_TIME_LABEL: String = \"$label\"")
-                appendLine("}")
-            },
-        )
-    }
-}
 
 android {
-    namespace = "com.ghostlock.app"
+    namespace = "com.yhpl.app"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
         }
     }
+
     defaultConfig {
         applicationId = appId
         minSdk = 31
         targetSdk = 37
-        versionCode = gitVersionCode
+        versionCode = appVersionCode
         versionName = appVersionName
-        buildConfigField("String", "NATIVE_LIB_NAME", "\"$nativeLibName\"")
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        /* The androidTest manifest is merged with the *test* applicationId
+         * (`<applicationId>.test`), so `${applicationId}` cannot name the process the
+         * instrumentation itself runs in. This placeholder can, and stays correct
+         * under -PappId= overrides. */
+        manifestPlaceholders["targetApplicationId"] = appId
     }
-    androidResources {
-        localeFilters += listOf("en", "zh", "pt", "es", "ar")
-    }
-    testOptions {
-        unitTests.isIncludeAndroidResources = true
-    }
-    sourceSets {
-        named("main") {
-            kotlin.directories.add(buildInfoSrc.get().asFile.absolutePath)
-            /* Replace the default src/main/jniLibs: every payload is generated under
-             * build/jniLibs, one directory per producer, so a renamed native library
-             * cannot leave a stale copy in the APK. */
-            /* ksu_ko/<kmi>_kernelsu.ko: our own module builds (build/, not source). */
-            assets.directories.add(
-                rootProject.layout.buildDirectory.dir("assets/ksu_ko_root").get().asFile.absolutePath,
-            )
-            jniLibs.setSrcDirs(
-                listOf(
-                    rootProject.layout.buildDirectory.dir("jniLibs/exploit").get().asFile,
-                    rootProject.layout.buildDirectory.dir("jniLibs/extract").get().asFile,
-                    rootProject.layout.buildDirectory.dir("jniLibs/kernelsu").get().asFile,
-                ),
-            )
-        }
-    }
+
     val properties = Properties()
     runCatching { properties.load(project.rootProject.file("local.properties").inputStream()) }
     val keystorePath = (properties.getProperty("KEYSTORE_PATH") ?: System.getenv("KEYSTORE_PATH"))?.trim()?.takeIf { it.isNotEmpty() }
@@ -123,9 +68,12 @@ android {
     }
     buildTypes {
         release {
-            optimization.enable = true
+            optimization {
+                enable = true
+            }
             vcsInfo.include = false
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Consumer rules travel with the :ghostlock AAR.
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName(if (keystoreFile != null) "release" else "debug")
         }
         debug {
@@ -134,7 +82,11 @@ android {
     }
     buildFeatures {
         buildConfig = true
-        aidl = true
+    }
+    /* Resource locale filtering is an application concern; the library ships every
+     * locale it has and the host APK decides which ones reach the device. */
+    androidResources {
+        localeFilters += listOf("en", "zh", "pt", "es", "ar")
     }
     dependenciesInfo {
         includeInApk = false
@@ -171,33 +123,12 @@ androidComponents {
 }
 
 base {
-    archivesName.set("$appName-v$appVersionName($gitVersionCode)")
+    archivesName.set("$appName-v$appVersionName($appVersionCode)")
 }
 
-kotlin {
-    jvmToolchain(21)
-}
-
-// The exporter-agreement test compares against the freshly exported .bin set.
-tasks.withType<Test>().configureEach {
-    dependsOn(":profile-core:exportKernelProfiles")
-}
-
-tasks.named("preBuild") {
-    dependsOn(generateBuildInfo)
-}
-
-/* Every consumer of the generated asset root (mergeAssets, lint models, …) hangs
- * off preBuild, so one dependency here covers all of them. The Sync is a plain
- * file copy, so this does not pull the NDK/Rust toolchains into unit tests. */
-tasks.named("preBuild") {
-    dependsOn(rootProject.tasks.named("prepareKsuKernelModules"))
-}
-
-/* The arm64 native payload is only needed by the tasks that merge/package the
- * APK/AAB. Keeping it off preBuild means pure JVM unit tests
- * (:app:testDebugUnitTest) no longer build the native binaries, so a developer
- * machine without the NDK / aarch64 Rust target can still run them. */
+/* The arm64 payloads are generated under the root build/ directory and consumed by
+ * :ghostlock's jniLibs source dirs; the Sync tasks that fill those directories are
+ * root-project tasks, so the packaging tasks are wired to them explicitly. */
 tasks.matching { task ->
     (task.name.startsWith("merge") && task.name.endsWith("JniLibFolders")) ||
         (task.name.startsWith("merge") && task.name.endsWith("NativeLibs"))
@@ -211,18 +142,19 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.foundation:foundation:1.12.1")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
-    implementation("com.typesafe:config:1.4.9")
-    implementation("org.apache.commons:commons-compress:1.28.0")
-    implementation("dev.rikka.shizuku:api:13.1.5")
-    implementation("dev.rikka.shizuku:provider:13.1.5")
-    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-nav:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-icons:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.4")
-    implementation(project(":profile-core"))
-    /* Management surface (GPL-3.0) comes from its own build; see third_party/manager. */
-    implementation("com.ghostlock:manager")
 
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.17")
+    /* 业务面（drta 业务 UI / 网络 / 数据层，含合并后的 Application 与 ShellInit 桥）。
+     * 列在 :ghostlock 之前：两个库都声明了 app_name / ic_launcher，资源优先级由依赖顺序
+     * 决定，这里让业务身份（BLACK）胜出，GhostLock 只贡献功能入口。 */
+    implementation(project(":drta"))
+    implementation(project(":ghostlock"))
+    implementation(project(":shell"))
+
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    /* The runner class named by testInstrumentationRunner does not come in through
+     * androidx.test.ext:junit, so instrumented runs fail without it. */
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test:core:1.7.0")
+    androidTestImplementation("androidx.activity:activity-compose:1.13.0")
+    androidTestImplementation("androidx.compose.foundation:foundation:1.12.1")
 }

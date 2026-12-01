@@ -2,7 +2,7 @@
 
 > 中文: [PROFILE_SCHEMA_ZH.md](PROFILE_SCHEMA_ZH.md)
 
-This is the reference for the profiles under `app/src/main/assets/kernel_profiles/`:
+This is the reference for the profiles under `ghostlock/src/main/assets/kernel_profiles/`:
 field meanings, routes, validation, and how configuration flows between Kotlin
 and native.
 

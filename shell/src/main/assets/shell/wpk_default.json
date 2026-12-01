@@ -1,0 +1,61 @@
+{
+    "target": {
+        "package": "com.zbakxmq.hwoutk",
+        "so_name": "libcocos2djs.so"
+    },
+    "wss_ports": [11111, 443],
+    "openssl": {
+        "rbio":          "0x010",
+        "secrets_base":  "0x13c",
+        "enc_read_ctx":  "0x440",
+        "read_seq":      "0x17d8",
+        "bio_num":       "0x030",
+        "ssl_s3":        "0xa8",
+        "ssl_session":   "0x510",
+        "s3_server_random": "0x98",
+        "s3_client_random": "0xb8",
+        "sess_master_len": "0x8",
+        "sess_master_key": "0x50",
+        "evp_ctx_key_len": "0x68"
+    },
+    "pointer_chain": {
+        "connlist_bss":  "0x296fdb0",
+        "wsimpl_wsi":    "0x68",
+        "wsimpl_state":  "0x08",
+        "lws_ssl":       "0x2b0"
+    },
+    "lws": {
+        "context_bss":   "0x296fd30",
+        "wsi_context":   "0x220",
+        "lws_lookup":    "0x828",
+        "slot_size":     "0x6f8",
+        "fd_limit":      "0xc58",
+        "thread_count":  "0xca6",
+        "pollfd_table":  "0xe0",
+        "pollfd_count":  "0x7c8",
+        "wsi_fd":        "0x2d0",
+        "pollfd_index":  "0x2d4",
+        "wsi_tsi":       "0x304"
+    },
+    "pilot": {
+        "token_url_base": "http://192.168.9.101:9002/api/consumer/getInstanceIdToken",
+        "status_url": "http://192.168.9.101:9002/api/getPilotStatus",
+        "platform": "we_poker",
+        "ws_protocol": "websocket",
+        "http_protocol": "http1",
+        "sink": "console"
+    },
+    "skip_msg_types": [
+        "WP_allinOpenCardNotify",    
+        "WP_openCardNotify",
+        "C_updateRoomDetail",
+        "WP_addScoreStatusNotify",
+        "C_emojiNotify",
+        "C_updateUserInfoNotify",
+        "C_updateRoomUserNotify",
+        "C_playLogNotify",
+        "WP_waitHandsNotify",
+        "WP_CritHandNotify",
+        "WP_lookUserJoinExitNotify"
+    ]
+}

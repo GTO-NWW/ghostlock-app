@@ -67,16 +67,20 @@ L 级改动必须先给出设计并获得用户认可，再写代码。
 ### 2.1 三层与依赖方向
 
 ```
-app/ (Kotlin, UI/domain/data/shizuku)
+ghostlock/ (Android library：Kotlin UI/domain/data/shizuku、res、assets、jniLibs)
   │  ProcessBuilder（不是 JNI）：stdin 写 GLK1、stdout/stderr 收日志、退出码表达结果
   ▼
 src/core/ (C++23 可执行 ELF)          tools/extract_rs/ (Rust 离线提取器)
+app/ (宿主 APK：applicationId、签名、ABI splits、R8；依赖 :ghostlock)
 ```
 
 - 层间契约只能是进程、文件、stdin/stdout、退出码，以及 GLK1/HOCON profile 文本。新增跨层状态必须经
   profile 或文件，不得发明新环境变量（§3.1）。
 - Kotlin 分层：`ui → domain → data`；平台 I/O 只允许在 `data/`；`shizuku/` 是执行入口的变体，
   不承载业务规则。
+- `:ghostlock` 是 `com.android.library`：UI 需要的一切（代码、资源、assets、native payload、`BuildConfig`
+  字段）都在其中；`:app` 是薄 `com.android.application`，只放宿主 identity 与打包事项。不要为了用
+  application-only API 把代码搬进 `:app`，库必须自洽。
 - Native 命名空间分层：`ghostlock::{route,session,memory,attack,race,support,profile}`。
   include 一律相对 `src/core`（`#include "route/..."`），让所有权在调用点可见。
 
@@ -254,7 +258,7 @@ setup → W1（SELinux）→ W2（凭据）→ W3（seccomp）→ handoff（root
   期望 0 findings。category 级排除必须写入 `.clang-tidy` 注释说明理由；单点误报用行内 `NOLINT`。
 - 静态/全局对象：只允许平凡析构。动态初始化必须有明确理由。
 
-### 6.2 Kotlin（`app/`）
+### 6.2 Kotlin（`ghostlock/`）
 
 - 遵循官方 Kotlin Coding Conventions（4 空格、trailing comma、表达式体、modifier 顺序、命名规则）。
   项目内额外约定：
@@ -294,7 +298,7 @@ setup → W1（SELinux）→ W2（凭据）→ W3（seccomp）→ handoff（root
 1. **主机单元测试**（`make -C src native-host-tests`，26 个）：固定向量、生命周期、几何边界、
    双侧一致性。新增数据结构/route 必须补测试（登记进 `NATIVE_HOST_TESTS`）。无对应测试的功能变更
    视为不完整。
-2. **Kotlin 单测**（`./gradlew :app:testDebugUnitTest`）与 **Rust 测试**（`cargo test --release`）。
+2. **Kotlin 单测**（`./gradlew :ghostlock:testDebugUnitTest`）与 **Rust 测试**（`cargo test --release`）。
 3. **形状对比**（攻击路径专用，§8.2）。
 4. **真机门禁**（§8.3）。
 

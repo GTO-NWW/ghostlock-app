@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="toolbarCenterGradient" format="reference" />
+    <attr name="toolbarEndGradient" format="reference" />
+    <attr name="toolbarStartGradient" format="reference" />
+    <attr name="neutralFaded" format="reference" />
+    <attr name="layer3" format="reference" />
+    <attr name="mozac_primary_text_color" format="reference" />
+
+    <declare-styleable name="PokerCardView">
+        <attr name="pokerCardBackground" format="reference" />
+        <attr name="pokerLogo" format="reference" />
+        <attr name="pokerTitle" format="string" />
+    </declare-styleable>
+</resources>

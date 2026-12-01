@@ -49,7 +49,7 @@ flowchart TD
     S --> C["libksud.so vendored (ksud CLI)"]
     C --> F[("/data/adb/ksu/modules/**")]
     R --> P["PackageManager"]
-    A[":app GhostlockUI"] -->|route GhostlockScreen.Manager| UI
+    A[":ghostlock GhostlockUI"] -->|route GhostlockScreen.Manager| UI
 ```
 
 ## 4. Ownership and lifetime

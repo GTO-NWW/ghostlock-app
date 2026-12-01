@@ -17,7 +17,7 @@ GhostLock 用 `uname -r` 精确匹配内核版本。匹配不到时应用会拒�
 
 ## 配置文件放在哪
 
-内置配置都在 `app/src/main/assets/kernel_profiles/`：
+内置配置都在 `ghostlock/src/main/assets/kernel_profiles/`：
 
 - `index.conf`：内置内核清单。新 profile 必须登记到这里。
 - `<uname-r>.conf`：一款内核一份完整 profile。`index.conf` 中的 `release` 必须与
@@ -49,7 +49,7 @@ GhostLock 用 `uname -r` 精确匹配内核版本。匹配不到时应用会拒�
    [6.12](templates/kernel-6.12.template_ZH.md)。
 
 3. **复制成新的 profile。**
-   把模板复制到 `app/src/main/assets/kernel_profiles/<uname-r>.conf`，
+   把模板复制到 `ghostlock/src/main/assets/kernel_profiles/<uname-r>.conf`，
    文件名与 `release` 必须一致，然后填入必填字段。
 
 4. **提取偏移。**
@@ -87,7 +87,7 @@ GhostLock 用 `uname -r` 精确匹配内核版本。匹配不到时应用会拒�
    增加一条 `{release, file}`，然后运行校验与构建：
 
    ```sh
-   jq . app/src/main/assets/kernel_profiles/index.conf
+   jq . ghostlock/src/main/assets/kernel_profiles/index.conf
    (cd tools/extract_rs && cargo test)
    ./gradlew clean :app:assembleDebug
    ```

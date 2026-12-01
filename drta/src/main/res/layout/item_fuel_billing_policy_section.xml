@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tvSectionTitle"
+    android:layout_width="match_parent"
+    android:layout_height="36dp"
+    android:background="#F5EED9"
+    android:gravity="center_vertical"
+    android:paddingHorizontal="14dp"
+    android:textColor="#8A6C20"
+    android:textSize="13sp"
+    android:textStyle="bold" />
