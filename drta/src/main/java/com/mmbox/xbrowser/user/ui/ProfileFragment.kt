@@ -152,14 +152,14 @@ class ProfileFragment : Fragment() {
         SwitchLineDialog(
             activity = requireActivity() as androidx.appcompat.app.AppCompatActivity,
             scope = viewLifecycleOwner.lifecycleScope,
-            consumerRepository = (requireActivity().application as App).consumerRepository,
+            consumerRepository = App.instance().consumerRepository,
             onLineSwitched = { }
         ).show()
     }
 
     private fun logout() {
         viewLifecycleOwner.lifecycleScope.launch {
-            val repo = (requireActivity().application as App).getAuthRepository()
+            val repo = App.instance().getAuthRepository()
             val result = repo.logout()
             result.onSuccess {
                 val intent = Intent(requireContext(), LoginActivity::class.java)

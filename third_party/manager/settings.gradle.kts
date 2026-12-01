@@ -29,6 +29,15 @@ dependencyResolutionManagement {
         }
         mavenCentral()
     }
+
+    /* Reuse the host version catalog instead of restating AGP/Kotlin/dependency
+     * versions here. Only version metadata is shared: no com.ghostlock.app.* code
+     * crosses the licence boundary. */
+    versionCatalogs {
+        create("libs") {
+            from(files("../../gradle/libs.versions.toml"))
+        }
+    }
 }
 
 rootProject.name = "ghostlock-manager"

@@ -21,13 +21,13 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.ghostlock.app.GhostlockApplication
+import com.ghostlock.app.GhostlockHost
 import com.ghostlock.app.R
 
 class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<GhostlockViewModel> {
         viewModelFactory {
-            initializer { GhostlockViewModel((application as GhostlockApplication).createRepository()) }
+            initializer { GhostlockViewModel((application as GhostlockHost).ghostlockRepository) }
         }
     }
 

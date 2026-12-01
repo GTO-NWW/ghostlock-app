@@ -166,7 +166,7 @@ public class WebSocketManager extends HandlerThread {
                         if (mSocketState != WebSocketState.IDEL) {
                             return;
                         }
-                        GeckoViewManager.instance().showMessage(App.instance().getString(com.mmbox.xbrowser.R.string.ai_preparing_connection), 5);
+                        GeckoViewManager.instance().showMessage(App.instance().application().getString(com.mmbox.xbrowser.R.string.ai_preparing_connection), 5);
                         mSocketState = WebSocketState.AUTH;
                         Bundle bundle = msg.getData();
                         uid = bundle.getInt("uid");
@@ -174,7 +174,7 @@ public class WebSocketManager extends HandlerThread {
                             user = JSON.parseObject(bundle.getString("user"));
                             preLoginHandler.preLogin(bundle);
                         } else {
-                            GeckoViewManager.instance().showMessage(App.instance().getString(com.mmbox.xbrowser.R.string.restart_after_login), 5);
+                            GeckoViewManager.instance().showMessage(App.instance().application().getString(com.mmbox.xbrowser.R.string.restart_after_login), 5);
                         }
                         break;
                     }
@@ -182,7 +182,7 @@ public class WebSocketManager extends HandlerThread {
                         Bundle bundle = msg.getData();
                         String message = bundle.getString("message");
                         if (TextUtils.isEmpty(message)) {
-                            message = App.instance().getString(com.mmbox.xbrowser.R.string.ai_disconnected);
+                            message = App.instance().application().getString(com.mmbox.xbrowser.R.string.ai_disconnected);
                         }
                         GeckoViewManager.instance().showMessage(message, 5);
                         doDisConnect();
@@ -202,7 +202,7 @@ public class WebSocketManager extends HandlerThread {
                         doSendHeartbeat();
                         break;
                     case MSG_RECONNECT:
-                        GeckoViewManager.instance().showMessage(App.instance().getString(com.mmbox.xbrowser.R.string.ai_connecting), 15);
+                        GeckoViewManager.instance().showMessage(App.instance().application().getString(com.mmbox.xbrowser.R.string.ai_connecting), 15);
                         Bundle bundle = new Bundle();
                         bundle.putString("url", url);
                         bundle.putString("uri", uri);

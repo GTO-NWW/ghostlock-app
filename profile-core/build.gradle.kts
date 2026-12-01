@@ -1,19 +1,22 @@
 @file:Suppress("UnstableApiUsage")
 
 plugins {
-    id("org.jetbrains.kotlin.jvm")
+    alias(libs.plugins.kotlin.jvm)
 }
 
 // Keep this module's output under the repository-root build/ directory.
 layout.buildDirectory.set(rootProject.layout.buildDirectory.dir("profile-core"))
 
 kotlin {
-    jvmToolchain(21)
+    /* Java/bytecode level: one catalog entry for every module. */
+    jvmToolchain(libs.versions.javaLevel.get().toInt())
 }
 
 dependencies {
-    implementation("com.typesafe:config:1.4.3")
-    testImplementation("junit:junit:4.13.2")
+    /* Same catalog entry as :ghostlock: the exporter and the runtime parser must
+     * agree on the HOCON implementation version (was 1.4.9 vs 1.4.3). */
+    implementation(libs.typesafe.config)
+    testImplementation(libs.junit)
 }
 
 /**

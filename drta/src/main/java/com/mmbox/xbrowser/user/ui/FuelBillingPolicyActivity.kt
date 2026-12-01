@@ -160,7 +160,7 @@ class FuelBillingPolicyActivity : AppCompatActivity() {
         adapter.updateData(emptyList())
 
         lifecycleScope.launch {
-            val repo = (application as App).consumerRepository
+            val repo = App.instance().consumerRepository
             val result = repo.getFuelBillingPolicies(platform)
 
             progress.visibility = View.GONE
@@ -193,7 +193,7 @@ class FuelBillingPolicyActivity : AppCompatActivity() {
 
     private fun loadPlatformOptions() {
         lifecycleScope.launch {
-            val repo = (application as App).consumerRepository
+            val repo = App.instance().consumerRepository
             val result = repo.getGamePlatforms()
             result.onSuccess { platforms ->
                 platformOptions = platforms.mapNotNull { platform ->

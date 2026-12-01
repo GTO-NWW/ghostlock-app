@@ -12,14 +12,14 @@
 | --- | --- |
 | 许可证边界 | 管理面改编自 GPL-3.0 的 KernelSU 用户态（`libksud.so`/`libkernelsu.so` 与 `Natives` JNI 契约）。放进独立 Gradle 构建后边界就是目录边界：`third_party/manager` 下不允许出现 `com.ghostlock.app.*`。 |
 | JNI 身份 | `libkernelsu.so` 导出 `Java_me_weishu_kernelsu_Natives_*`，并按名字读 `Natives$Profile` 的字段，所以包名/类名/字段名固定，不参与中性改名。 |
-| 双仓 | 目录写成可原样搬到 `ghostlock-manager` 仓：只依赖 AndroidX/Compose 与宿主打包的 vendored 库，不依赖宿主模块。 |
+| 双仓 | 目录写成可原样搬到 `ghostlock-manager` 仓：只依赖 AndroidX/Compose 与宿主打包的 vendored 库，不依赖宿主模块。唯一共享的文件是 `gradle/libs.versions.toml`（只有版本元数据），由 `settings.gradle.kts` 的 `versionCatalogs` 读取；独立成仓时把该文件复制过去，保留同样的 `from(files(...))` 接线即可。 |
 
 ## 2. 结构
 
 ```
 third_party/manager/                     included build（GPL-3.0，含 LICENSE 与 README）
-├── settings.gradle.kts                  仓库声明 + 为 sdk.dir 镜像宿主 local.properties
-├── build.gradle.kts                     插件版本（AGP 9.1.0、Kotlin 2.4.20）
+├── settings.gradle.kts                  仓库声明 + 复用宿主 version catalog + 为 sdk.dir 镜像宿主 local.properties
+├── build.gradle.kts                     插件版本取自宿主 catalog（AGP、Kotlin）
 └── manager/
     ├── build.gradle.kts                 android library、Compose、consumer R8 规则
     ├── consumer-rules.pro               保住 Natives 与 Natives$Profile 的名字

@@ -25,16 +25,22 @@ val appId = (findProperty("appId") as String?)?.takeIf(String::isNotBlank) ?: "c
 
 android {
     namespace = "com.yhpl.app"
+    /* compileSdk / minSdk / Java level come from the root build (version catalog),
+     * so every module compiles against the same platform. */
     compileSdk {
-        version = release(37) {
-            minorApiLevel = 2
+        version = release(rootProject.extra["ghostlockCompileSdk"] as Int) {
+            minorApiLevel = rootProject.extra["ghostlockCompileSdkMinor"] as Int
         }
+    }
+    compileOptions {
+        sourceCompatibility = rootProject.extra["ghostlockJavaVersion"] as JavaVersion
+        targetCompatibility = rootProject.extra["ghostlockJavaVersion"] as JavaVersion
     }
 
     defaultConfig {
         applicationId = appId
-        minSdk = 31
-        targetSdk = 37
+        minSdk = rootProject.extra["ghostlockMinSdk"] as Int
+        targetSdk = rootProject.extra["ghostlockCompileSdk"] as Int
         versionCode = appVersionCode
         versionName = appVersionName
 
@@ -139,9 +145,12 @@ tasks.matching { task ->
 }
 
 dependencies {
-    implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.compose.foundation:foundation:1.12.1")
-    implementation("androidx.compose.material:material-icons-extended:1.7.8")
+    /* All versions come from gradle/libs.versions.toml; Compose versions come from the
+     * BOM so foundation / material3 / icons can never drift apart. */
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material.icons.extended)
 
     /* 业务面（drta 业务 UI / 网络 / 数据层，含合并后的 Application 与 ShellInit 桥）。
      * 列在 :ghostlock 之前：两个库都声明了 app_name / ic_launcher，资源优先级由依赖顺序
@@ -150,11 +159,12 @@ dependencies {
     implementation(project(":ghostlock"))
     implementation(project(":shell"))
 
-    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.test.junit)
     /* The runner class named by testInstrumentationRunner does not come in through
      * androidx.test.ext:junit, so instrumented runs fail without it. */
-    androidTestImplementation("androidx.test:runner:1.7.0")
-    androidTestImplementation("androidx.test:core:1.7.0")
-    androidTestImplementation("androidx.activity:activity-compose:1.13.0")
-    androidTestImplementation("androidx.compose.foundation:foundation:1.12.1")
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.activity.compose)
+    androidTestImplementation(libs.androidx.compose.foundation)
 }

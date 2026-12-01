@@ -230,7 +230,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         lifecycleScope.launch {
-            PilotLineResolver.syncBestLine((application as App).consumerRepository)
+            PilotLineResolver.syncBestLine(App.instance().consumerRepository)
         }
     }
 
@@ -239,7 +239,7 @@ class MainActivity : AppCompatActivity() {
      */
     private fun autoCheckUpdate() {
         lifecycleScope.launch(Dispatchers.IO) {
-            val repository = (application as App).consumerRepository
+            val repository = App.instance().consumerRepository
             repository.getAppVersion().onSuccess { versionInfo ->
                 val remoteVersionCode = versionInfo.version
                     ?.replace(".", "")
@@ -358,7 +358,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openDialogBannerLink(item: DialogBannerItem) {
-        (application as App).consumerRepository.clickBannerAsync(item.id)
+        App.instance().consumerRepository.clickBannerAsync(item.id)
         openDialogBannerTarget(item)
     }
 

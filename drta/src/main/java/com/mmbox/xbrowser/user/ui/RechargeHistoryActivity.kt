@@ -40,7 +40,7 @@ class RechargeHistoryActivity : AppCompatActivity() {
         lifecycleScope.launch {
             tvEmptyHint.text = getString(R.string.loading_records)
             try {
-                val repo = (application as App).consumerRepository
+                val repo = App.instance().consumerRepository
                 val result = repo.getRechargeHistory()
 
                 result.onSuccess { list ->

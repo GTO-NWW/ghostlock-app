@@ -63,7 +63,7 @@ class SplashActivity : AppCompatActivity() {
         }
 
         lifecycleScope.launch {
-            val app = application as App
+            val app = App.instance()
             val bannerResult = app.consumerRepository.fetchAndCacheBanner(this@SplashActivity)
             setupStartBannerBackground()
 
@@ -157,7 +157,7 @@ class SplashActivity : AppCompatActivity() {
     }
 
     private fun openBannerLink(item: StartBannerItem) {
-        (application as App).consumerRepository.clickBannerAsync(item.id)
+        App.instance().consumerRepository.clickBannerAsync(item.id)
         openBannerTarget(item)
     }
 

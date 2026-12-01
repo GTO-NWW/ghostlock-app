@@ -93,7 +93,7 @@ class ChangePasswordActivity : AppCompatActivity() {
     private fun submitChange(oldPassword: String, newPassword: String) {
         setLoading(true)
         lifecycleScope.launch {
-            val repo = (application as App).getAuthRepository()
+            val repo = App.instance().getAuthRepository()
             val result = repo.changePassword(
                 oldPassword = DeviceUtil.md5(oldPassword),
                 newPassword = DeviceUtil.md5(newPassword)

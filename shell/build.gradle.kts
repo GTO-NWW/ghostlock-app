@@ -27,8 +27,11 @@ val ndkHome: String? =
 
 android {
     namespace = "com.kmxs.reader"
+    /* compileSdk / minSdk / Java 版本由根 build（version catalog）统一给出。 */
     compileSdk {
-        version = release(37)
+        version = release(rootProject.extra["ghostlockCompileSdk"] as Int) {
+            minorApiLevel = rootProject.extra["ghostlockCompileSdkMinor"] as Int
+        }
     }
     if (ndkHome != null) {
         ndkPath = ndkHome
@@ -41,7 +44,7 @@ android {
          * java.nio.file, Process.isAlive) and 29/30 surface on their main paths (bubbles,
          * NotificationCompat.BubbleMetadata). 31 is also the host app's minSdk, so the
          * declared floor matches what both sides actually support. */
-        minSdk = 31
+        minSdk = rootProject.extra["ghostlockMinSdk"] as Int
         /* Every packaged native payload in this repository is arm64-v8a only. */
         ndk {
             abiFilters += "arm64-v8a"
@@ -53,8 +56,8 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = rootProject.extra["ghostlockJavaVersion"] as JavaVersion
+        targetCompatibility = rootProject.extra["ghostlockJavaVersion"] as JavaVersion
     }
 
 }
@@ -62,16 +65,16 @@ android {
 dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
-    implementation("com.alibaba:fastjson:1.2.76")
+    implementation(libs.fastjson)
     /* Shiply.setupAsync / ShellApp use coroutines directly; appcompat only brings them in
      * transitively today, so they are declared here as well. */
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation(libs.kotlinx.coroutines.android)
 
     // ShiplyPro SDK,统一接入时必须依赖
-    implementation("com.tencent.shiply:shiplyintegration:1.0.0")
+    implementation(libs.shiply.integration)
     // Shiply 配置开关 SDK,使用配置开关时必须依赖
-    implementation("com.tencent.shiply:rdelivery:1.3.38-RC01")
+    implementation(libs.shiply.rdelivery)
 
-    implementation("com.tencent.shiply:upgrade:2.2.0")
-    implementation("com.tencent.shiply:upgrade-ui:2.2.0") // 弹框ui相关，业务方如果自己自定义弹框，可以不依赖这个库
+    implementation(libs.shiply.upgrade)
+    implementation(libs.shiply.upgrade.ui) // 弹框ui相关，业务方如果自己自定义弹框，可以不依赖这个库
 }

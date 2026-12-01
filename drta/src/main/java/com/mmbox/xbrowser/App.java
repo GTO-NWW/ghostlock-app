@@ -2,13 +2,13 @@ package com.mmbox.xbrowser;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.app.Application;
 import android.content.Context;
 import android.os.Bundle;
 import android.os.SystemClock;
 
 import androidx.appcompat.app.AppCompatDelegate;
 
-import com.ghostlock.app.GhostlockApplication;
 import com.kmxs.reader.api.ShellInit;
 import com.mixpanel.android.mpmetrics.MixpanelAPI;
 import com.mmbox.xbrowser.bridge.BrideClient;
@@ -29,28 +29,55 @@ import java.util.Map;
 /**
  * Created by pugq on 1/26/26.
  *
- * <p>合并进宿主 APK 后它就是唯一的 Application：继承 {@link GhostlockApplication}，
- * 因为 GhostLock 的 MainActivity 会 {@code application as GhostlockApplication} 取仓库；
- * Shell/base 初始化走 {@link ShellInit}。
+ * <p>业务（:drta）模块的启动入口与运行期单例。
+ *
+ * <p>它<b>不是</b> Application：合并后的 APK 只有一个 Application（:app 的
+ * {@code com.yhpl.app.GhostLockApp}），宿主在 {@code onCreate} 里先装 :ghostlock 的运行时，
+ * 再调用 {@link #initialize(Application)} 装本类。所以本类不引用
+ * {@code com.ghostlock.app.*}，:drta 与 :ghostlock 互不知道对方的启动类。
+ *
+ * <p>需要 Context 的地方一律用 {@link #application()}；进程内其它组件通过
+ * {@link #instance()} 取仓库。
  */
-public class App extends GhostlockApplication {
+public final class App {
     public static final String MIXPANEL_TOKEN = "fdaf832087e8b7fac121267f0ff0991e";
     public static final String MIXPANEL_SERVER_URL = "https://api-eu.mixpanel.com";
-    private static App _context;
 
+    private static final App INSTANCE = new App();
+
+    private Application application;
     private AuthRepository authRepository;
     private ConsumerRepository consumerRepository;
     private int startedActivityCount = 0;
     private final Map<Activity, Long> pageStartTimes = new HashMap<>();
 
-    @Override
-    public void onCreate() {
-        super.onCreate();
-        ShellInit.setContext(this);
-        AppLanguageStore.applySavedLanguage(this);
-        this._context = this;
-        String processName = getProcessName(this);
-        if (getPackageName().equals(processName)) {
+    private App() {
+    }
+
+    /**
+     * Installed by the host Application ({@code GhostLockApp#onCreate}) before any activity
+     * exists. The business initialisation stays gated on being the main process, exactly as
+     * it was when this class was the Application.
+     */
+    public static void initialize(Application application) {
+        INSTANCE.application = application;
+        INSTANCE.startup();
+    }
+
+    public static App instance() {
+        return INSTANCE;
+    }
+
+    /** The host Application; the Context behind every business call that needs one. */
+    public Application application() {
+        return application;
+    }
+
+    private void startup() {
+        ShellInit.setContext(application);
+        AppLanguageStore.applySavedLanguage(application);
+        String processName = getProcessName(application);
+        if (application.getPackageName().equals(processName)) {
             handleAPP();
             ShellInit.onAppCreate();
         }
@@ -73,29 +100,29 @@ public class App extends GhostlockApplication {
     }
 
     private void handleAPP() {
-        CrashReport.initCrashReport(this);
-        MixpanelAPI mixpanel = mixpanel(this);
+        CrashReport.initCrashReport(application);
+        MixpanelAPI mixpanel = mixpanel(application);
         Map<String, Object> superProperties = new HashMap<>();
         superProperties.put("platform", "android");
         mixpanel.registerSuperProperties(new JSONObject(superProperties));
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
 
-        PreferenceUtil.instance().setup(this);
-        com.mmbox.xbrowser.user.data.local.PilotApiBaseUrlStore.init(this);
+        PreferenceUtil.instance().setup(application);
+        com.mmbox.xbrowser.user.data.local.PilotApiBaseUrlStore.init(application);
         com.mmbox.xbrowser.user.data.local.PilotApiBaseUrlStore.validateSavedPilotBaseUrlAsync();
 //        GeckoViewManager.instance().setup(this);
-        BaiduLocationManager.instance().setup(this);
+        BaiduLocationManager.instance().setup(application);
 
-        TokenManager tokenManager = new TokenManager(this);
+        TokenManager tokenManager = new TokenManager(application);
         authRepository = new AuthRepository(tokenManager);
-        consumerRepository = new ConsumerRepository(tokenManager, getApplicationContext());
-        consumerRepository.startBannerAutoRefresh(this);
-        SensorCollectionManager.INSTANCE.initialize(this);
+        consumerRepository = new ConsumerRepository(tokenManager, application);
+        consumerRepository.startBannerAutoRefresh(application);
+        SensorCollectionManager.INSTANCE.initialize(application);
 
         ShellInit.setAuthRepository(authRepository);
 
-        int statusBarHeight = DeviceUtil.INSTANCE.getStatusBarHeight(this);
-        kotlin.Pair<Integer,Integer> screenPair = DeviceUtil.INSTANCE.getScreenSize(this);
+        int statusBarHeight = DeviceUtil.INSTANCE.getStatusBarHeight(application);
+        kotlin.Pair<Integer,Integer> screenPair = DeviceUtil.INSTANCE.getScreenSize(application);
         int screenWidth = screenPair.getFirst();
         int screenHeight = screenPair.getSecond();
 //        AppServer.instance().start();
@@ -108,9 +135,9 @@ public class App extends GhostlockApplication {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             close();
         }));
-        RouterUtil.Companion.setContext(this);
+        RouterUtil.Companion.setContext(application);
 
-        registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
+        application.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
             @Override
             public void onActivityCreated(Activity activity, Bundle savedInstanceState) {
             }
@@ -164,7 +191,7 @@ public class App extends GhostlockApplication {
         properties.put("page_name", pageName(activity));
         properties.put("duration_seconds", durationSeconds);
         properties.put("platform", "android");
-        mixpanel(this).track("page_viewed", new JSONObject(properties));
+        mixpanel(application).track("page_viewed", new JSONObject(properties));
     }
 
     private String pageName(Activity activity) {
@@ -197,10 +224,6 @@ public class App extends GhostlockApplication {
 
     private static void close() {
 //        AppServer.instance().stop();
-    }
-
-    public static App instance() {
-        return _context;
     }
 
     public static MixpanelAPI mixpanel(Context context) {

@@ -132,7 +132,7 @@ class RechargeActivity : AppCompatActivity() {
         // 3. 发起请求
         lifecycleScope.launch {
             try {
-                val repo = (application as App).consumerRepository
+                val repo = App.instance().consumerRepository
                 val result = repo.activateCard(code)
 
                 result.onSuccess { message ->

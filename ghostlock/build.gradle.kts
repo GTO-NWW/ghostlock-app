@@ -53,15 +53,20 @@ val generateBuildInfo = tasks.register("generateBuildInfo") {
 
 android {
     namespace = "com.ghostlock.app"
+    /* compileSdk / minSdk / Java level come from the root build (version catalog). */
     compileSdk {
-        version = release(37) {
-            minorApiLevel = 2
+        version = release(rootProject.extra["ghostlockCompileSdk"] as Int) {
+            minorApiLevel = rootProject.extra["ghostlockCompileSdkMinor"] as Int
         }
+    }
+    compileOptions {
+        sourceCompatibility = rootProject.extra["ghostlockJavaVersion"] as JavaVersion
+        targetCompatibility = rootProject.extra["ghostlockJavaVersion"] as JavaVersion
     }
     defaultConfig {
         /* The host APK must not declare a lower floor; the native payload, the
          * Shizuku service and :shell all assume API 31+ surface. */
-        minSdk = 31
+        minSdk = rootProject.extra["ghostlockMinSdk"] as Int
         /* An Android library has no versionCode/versionName, but the GhostLock UI and
          * the Shizuku binder report the host version, so it is injected as fields. */
         buildConfigField("String", "VERSION_NAME", "\"$appVersionName\"")
@@ -99,7 +104,8 @@ android {
 }
 
 kotlin {
-    jvmToolchain(21)
+    /* Java/bytecode level: one catalog entry for every module. */
+    jvmToolchain(libs.versions.javaLevel.get().toInt())
 }
 
 // The exporter-agreement test compares against the freshly exported .bin set.
@@ -132,21 +138,23 @@ tasks.matching { task ->
 }
 
 dependencies {
-    implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.compose.foundation:foundation:1.12.1")
-    implementation("androidx.compose.material:material-icons-extended:1.7.8")
-    implementation("com.typesafe:config:1.4.9")
-    implementation("org.apache.commons:commons-compress:1.28.0")
-    implementation("dev.rikka.shizuku:api:13.1.5")
-    implementation("dev.rikka.shizuku:provider:13.1.5")
-    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-nav:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-icons:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.4")
+    /* Versions: gradle/libs.versions.toml; Compose via the BOM. */
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.typesafe.config)
+    implementation(libs.commons.compress)
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
+    implementation(libs.miuix.ui)
+    implementation(libs.miuix.nav)
+    implementation(libs.miuix.icons)
+    implementation(libs.miuix.preference)
     implementation(project(":profile-core"))
     /* Management surface (GPL-3.0) comes from its own build; see third_party/manager. */
     implementation("com.ghostlock:manager")
 
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.17")
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }

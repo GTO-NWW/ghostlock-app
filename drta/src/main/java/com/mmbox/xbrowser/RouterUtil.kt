@@ -16,7 +16,8 @@ class RouterUtil {
         fun startPokerH5(platform: String) {
             val gps = BaiduLocationManager.instance().startLocation()
             if (!gps) {
-                Toast.makeText(App.instance(), App.instance().getString(R.string.gps_permission_disabled), Toast.LENGTH_SHORT).show()
+                val application = App.instance().application()
+                Toast.makeText(application, application.getString(R.string.gps_permission_disabled), Toast.LENGTH_SHORT).show()
                 return
             }
 

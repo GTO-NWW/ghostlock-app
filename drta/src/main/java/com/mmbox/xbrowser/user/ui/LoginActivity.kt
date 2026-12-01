@@ -77,7 +77,7 @@ class LoginActivity : AppCompatActivity() {
             SwitchLineDialog(
                 activity = this,
                 scope = lifecycleScope,
-                consumerRepository = (application as App).consumerRepository,
+                consumerRepository = App.instance().consumerRepository,
                 onLineSwitched = { }
             ).show()
         }
@@ -94,7 +94,7 @@ class LoginActivity : AppCompatActivity() {
 
             setLoading(true)
             lifecycleScope.launch {
-                val repo = (application as App).getAuthRepository()
+                val repo = App.instance().getAuthRepository()
                 val result = repo.login(email, DeviceUtil.md5(password))
                 setLoading(false)
                 result.onSuccess {

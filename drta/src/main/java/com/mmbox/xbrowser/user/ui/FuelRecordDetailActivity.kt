@@ -154,7 +154,7 @@ class FuelRecordDetailActivity : AppCompatActivity() {
         progress.visibility = View.VISIBLE
 
         lifecycleScope.launch {
-            val repo = (application as App).consumerRepository
+            val repo = App.instance().consumerRepository
             // 详情页不分页，直接请求大页码容量一次性展示
             val result = repo.getFuelRecords(
                 page = pageNum,

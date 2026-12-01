@@ -86,7 +86,7 @@ public class BaiduLocationManager extends BDAbstractLocationListener {
 
 
     public boolean startLocation() {
-//        Context context = App.instance();
+//        Context context = App.instance().application();
 //        if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
 //                ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
 //            return false;

@@ -1,37 +1,41 @@
 plugins {
-    id("com.android.library")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {
     namespace = "com.ghostlock.manager"
+    /* compileSdk / minSdk / Java level come from this build's root script, which reads
+     * the shared host version catalog (gradle/libs.versions.toml). */
     compileSdk {
-        version = release(37) {
-            minorApiLevel = 2
+        version = release(rootProject.extra["managerCompileSdk"] as Int) {
+            minorApiLevel = rootProject.extra["managerCompileSdkMinor"] as Int
         }
     }
-    defaultConfig { minSdk = 31 }
+    defaultConfig {
+        minSdk = rootProject.extra["managerMinSdk"] as Int
+        consumerProguardFiles("consumer-rules.pro")
+    }
     buildFeatures {
         compose = true
     }
-    defaultConfig {
-        consumerProguardFiles("consumer-rules.pro")
-    }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
+        sourceCompatibility = rootProject.extra["managerJavaVersion"] as JavaVersion
+        targetCompatibility = rootProject.extra["managerJavaVersion"] as JavaVersion
     }
 }
 
-kotlin { jvmToolchain(21) }
+kotlin { jvmToolchain(libs.versions.javaLevel.get().toInt()) }
 
 dependencies {
-    implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.compose.foundation:foundation:1.12.1")
-    implementation("androidx.compose.material3:material3:1.4.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    /* Compose versions come from the BOM, everything else from the shared catalog. */
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.kotlinx.coroutines.android)
 
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit)
     /* Real org.json for the JVM tests: the android.jar stub throws on every call. */
-    testImplementation("org.json:json:20240303")
+    testImplementation(libs.json)
 }

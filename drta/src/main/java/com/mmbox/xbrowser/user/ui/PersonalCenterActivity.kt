@@ -71,7 +71,7 @@ class PersonalCenterActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.itemLogout).setOnClickListener {
             lifecycleScope.launch {
-                val repo = (application as App).getAuthRepository()
+                val repo = App.instance().getAuthRepository()
                 val result = repo.logout()
                 result.onSuccess {
                     val intent = Intent(this@PersonalCenterActivity, LoginActivity::class.java)

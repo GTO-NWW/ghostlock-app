@@ -189,7 +189,7 @@ class RecordsFragment : Fragment() {
             return
         }
         viewLifecycleOwner.lifecycleScope.launch {
-            val repo = (requireActivity().application as App).consumerRepository
+            val repo = App.instance().consumerRepository
             val result = repo.getFuelRecordSum(start = currentStart, end = currentEnd)
             result.onSuccess { sum ->
                 tvPeriodProfit.text = formatProfit(sum.profitTotal)
@@ -287,7 +287,7 @@ class RecordsFragment : Fragment() {
             return
         }
         viewLifecycleOwner.lifecycleScope.launch {
-            val repo = (requireActivity().application as App).consumerRepository
+            val repo = App.instance().consumerRepository
             val result = repo.getGamePlatforms()
             result.onSuccess { platforms ->
                 val allOption = allPlatformOption() ?: return@onSuccess
@@ -337,7 +337,7 @@ class RecordsFragment : Fragment() {
             tvNoData.visibility = View.GONE
         }
         viewLifecycleOwner.lifecycleScope.launch {
-            val repo = (requireActivity().application as App).consumerRepository
+            val repo = App.instance().consumerRepository
             val result = repo.getFuelRecordsByTable(
                 page = currentPage,
                 size = pageSize,

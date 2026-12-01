@@ -314,7 +314,7 @@ class HomeFragment : Fragment() {
         SwitchLineDialog(
             activity = requireActivity() as androidx.appcompat.app.AppCompatActivity,
             scope = viewLifecycleOwner.lifecycleScope,
-            consumerRepository = (requireActivity().application as App).consumerRepository,
+            consumerRepository = App.instance().consumerRepository,
             onLineSwitched = { }
         ).show()
     }
@@ -325,7 +325,7 @@ class HomeFragment : Fragment() {
         }
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val repo = (requireActivity().application as App).consumerRepository
+                val repo = App.instance().consumerRepository
                 val result = repo.getMainData()
                 result.onSuccess { data ->
                     val balanceValue = data.fuelBalance ?: 0f
@@ -499,7 +499,7 @@ class HomeFragment : Fragment() {
     }
 
     private fun openHomeBannerLink(item: HomeBannerItem) {
-        (requireActivity().application as App).consumerRepository.clickBannerAsync(item.id)
+        App.instance().consumerRepository.clickBannerAsync(item.id)
         openHomeBannerTarget(item)
     }
 

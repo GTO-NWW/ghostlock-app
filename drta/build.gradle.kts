@@ -12,14 +12,18 @@ val hostVersionCode = rootProject.extra["ghostlockVersionCode"] as Int
 
 android {
     namespace = "com.mmbox.xbrowser"
+    /* compileSdk / minSdk / Java 版本由根 build（version catalog）统一给出；
+     * 与 :app / :ghostlock / :shell 同一份声明。 */
     compileSdk {
-        version = release(37)
+        version = release(rootProject.extra["ghostlockCompileSdk"] as Int) {
+            minorApiLevel = rootProject.extra["ghostlockCompileSdkMinor"] as Int
+        }
     }
 
     defaultConfig {
         /* :shell 的 minSdk 是 31（NotificationChannel / java.nio.file 等 API 26+ 直接使用、
          * bubbles 走 29/30 面），宿主不得低于它，否则 manifest merger 直接失败。 */
-        minSdk = 31
+        minSdk = rootProject.extra["ghostlockMinSdk"] as Int
 
         //TEST
 //        buildConfigField("String", "API", "\"https://testwin.drta.ai\"")
@@ -35,8 +39,8 @@ android {
         buildConfigField("int", "VERSION_CODE", "$hostVersionCode")
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = rootProject.extra["ghostlockJavaVersion"] as JavaVersion
+        targetCompatibility = rootProject.extra["ghostlockJavaVersion"] as JavaVersion
     }
     buildFeatures {
         buildConfig = true
@@ -44,14 +48,10 @@ android {
 }
 
 dependencies {
-    /* com.mmbox.xbrowser.App 是合并后的 Application，必须继承 GhostlockApplication：
-     * GhostLock 的 MainActivity 会 `application as GhostlockApplication`。 */
-    implementation(project(":ghostlock"))
     /* 共享壳层：ShellApp / Shiply / GhostInput / 日志 / 悬浮球。 */
     implementation(project(":shell"))
 
-    /* AndroidX 基础：版本统一走 version catalog（原先 1.6.1 字面量与 catalog 里的 1.7.1
-     * 重复，解析后只取高版本，留着只会误导）。 */
+    /* 依赖版本一律来自 gradle/libs.versions.toml（不再写版本字面量）。 */
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.activity)
@@ -61,41 +61,40 @@ dependencies {
 
     /* 业务代码直接 import 了 recyclerview / cardview / viewpager2，但此前只靠 material
      * 的传递依赖拿到；显式声明，避免上游 material 换代时编译断掉。 */
-    implementation("androidx.recyclerview:recyclerview:1.2.1")
-    implementation("androidx.cardview:cardview:1.0.0")
-    implementation("androidx.viewpager2:viewpager2:1.0.0")
-    implementation("androidx.fragment:fragment-ktx:1.6.2")
+    implementation(libs.androidx.recyclerview)
+    implementation(libs.androidx.cardview)
+    implementation(libs.androidx.viewpager2)
+    implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.navigation.fragment.ktx)
     implementation(libs.androidx.navigation.ui.ktx)
     /* 下拉刷新 */
-    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+    implementation(libs.androidx.swiperefreshlayout)
 
     /* Lifecycle */
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.7.0")
-    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.7.0")
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
+    implementation(libs.androidx.lifecycle.livedata.ktx)
 
-    /* Coroutines：:shell 声明 1.10.2，解析后也是 1.10.2，这里对齐到同一版本，
-     * 免得两个模块各拿一份 kotlinx-coroutines 版本约束。 */
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    /* Coroutines：与 :shell / :manager 同一版本条目。 */
+    implementation(libs.kotlinx.coroutines.android)
 
     /* 网络 + 序列化 */
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    /* logging-interceptor 必须与 okhttp 同版本，否则 OkHttp 会在运行期打印版本不一致警告。 */
-    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
-    implementation("com.squareup.retrofit2:retrofit:2.9.0")
-    implementation("com.squareup.retrofit2:converter-gson:2.9.0")
-    implementation("com.alibaba:fastjson:1.2.76")
-    implementation("io.coil-kt:coil:2.7.0")
+    implementation(libs.okhttp)
+    /* logging-interceptor 与 okhttp 共用一个版本 ref，运行期不会出现版本不一致告警。 */
+    implementation(libs.okhttp.logging.interceptor)
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.fastjson)
+    implementation(libs.coil)
 
     /* DataStore */
-    implementation("androidx.datastore:datastore-preferences:1.0.0")
+    implementation(libs.androidx.datastore.preferences)
 
     /* 定位 / 扫码 */
-    implementation("com.baidu.lbsyun:BaiduMapSDK_Location_All:9.6.4")
-    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    implementation(libs.baidu.location)
+    implementation(libs.zxing.android.embedded)
 
     /* 统计：Bugly 用固定版本而不是 latest.release，保证离线/CI 下有确定解
      * （latest.release 必须联网查版本元数据，缓存过期后构建不再可复现）。 */
-    implementation("com.tencent.bugly:crashreport:4.1.9.7")
-    implementation("com.mixpanel.android:mixpanel-android:7.5.2")
+    implementation(libs.bugly.crashreport)
+    implementation(libs.mixpanel)
 }

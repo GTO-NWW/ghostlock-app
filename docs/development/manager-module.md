@@ -13,14 +13,14 @@ where its code lives, how it is built, and which contracts it must not break.
 | --- | --- |
 | Licence boundary | The management surface adapts GPL-3.0 KernelSU userspace (`libksud.so`/`libkernelsu.so` and the `Natives` JNI contract). Keeping it in its own Gradle build makes the boundary a directory boundary: nothing under `third_party/manager` may reference `com.ghostlock.app.*`. |
 | JNI identity | `libkernelsu.so` exports `Java_me_weishu_kernelsu_Natives_*` and reads `Natives$Profile` fields by name, so the package/class/field names are fixed even though everything else uses the neutral names. |
-| Two repositories | The directory is written so it can be lifted into the `ghostlock-manager` repository unchanged: it has no dependency on the host module, only on AndroidX/Compose artifacts and the vendored libraries the host packages. |
+| Two repositories | The directory is written so it can be lifted into the `ghostlock-manager` repository unchanged: it has no dependency on the host module, only on AndroidX/Compose artifacts and the vendored libraries the host packages. The one shared file is `gradle/libs.versions.toml` (version metadata only), read by `settings.gradle.kts` through `versionCatalogs`; a standalone repository copies that file and keeps the same `from(files(...))` wiring. |
 
 ## 2. Structure
 
 ```
 third_party/manager/                     included build (GPL-3.0, LICENSE + README)
-├── settings.gradle.kts                  repositories + local.properties mirror for sdk.dir
-├── build.gradle.kts                     plugin versions (AGP 9.1.0, Kotlin 2.4.20)
+├── settings.gradle.kts                  repositories + host version catalog + local.properties mirror for sdk.dir
+├── build.gradle.kts                     plugin versions from the host catalog (AGP, Kotlin)
 └── manager/
     ├── build.gradle.kts                 android library, Compose, consumer R8 rules
     ├── consumer-rules.pro               keeps Natives and Natives$Profile names

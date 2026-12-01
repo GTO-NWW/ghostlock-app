@@ -58,7 +58,7 @@ class UpdateActivity : AppCompatActivity() {
      */
     private fun checkVersion() {
         lifecycleScope.launch(Dispatchers.IO) {
-            val repository = (application as App).consumerRepository
+            val repository = App.instance().consumerRepository
             repository.getAppVersion().onSuccess { versionInfo ->
                 remoteVersionName = versionInfo.version.orEmpty()
                 val remoteVersionCode = remoteVersionName.replace(".", "").toIntOrNull() ?: 0

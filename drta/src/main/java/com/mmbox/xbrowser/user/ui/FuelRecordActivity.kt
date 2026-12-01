@@ -173,7 +173,7 @@ class FuelRecordActivity : AppCompatActivity() {
 
     private fun loadPlatformOptions() {
         lifecycleScope.launch {
-            val repo = (application as App).consumerRepository
+            val repo = App.instance().consumerRepository
             val result = repo.getGamePlatforms()
             result.onSuccess { platforms ->
                 platformOptions = listOf(allPlatformOption) + platforms.mapNotNull { platform ->
@@ -246,7 +246,7 @@ class FuelRecordActivity : AppCompatActivity() {
 
     private fun loadSummaryData() {
         lifecycleScope.launch {
-            val repo = (application as App).consumerRepository
+            val repo = App.instance().consumerRepository
             val result = repo.getFuelRecordSum(
                 start = currentStart,
                 end = currentEnd
@@ -283,7 +283,7 @@ class FuelRecordActivity : AppCompatActivity() {
             tvNoData.visibility = View.GONE
         }
         lifecycleScope.launch {
-            val repo = (application as App).consumerRepository
+            val repo = App.instance().consumerRepository
             val result = repo.getFuelRecordsByTable(
                 page = currentPage,
                 size = pageSize,

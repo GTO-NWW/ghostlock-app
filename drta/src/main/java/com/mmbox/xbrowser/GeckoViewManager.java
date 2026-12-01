@@ -59,7 +59,7 @@ public class GeckoViewManager {
    }
 
    public void onConnected(Bundle data) {
-      GeckoViewManager.instance().showMessage(App.instance().getString(R.string.ai_connecting), 10);
+      GeckoViewManager.instance().showMessage(App.instance().application().getString(R.string.ai_connecting), 10);
       boolean clicker = data.getBoolean("clicker", false);
 //      toolMenuBar.setClickerEnable(clicker);
    }

@@ -19,8 +19,10 @@
     <uses-feature android:name="android.hardware.camera.autofocus" />
 
 
+    <!-- No android:name: com.mmbox.xbrowser.App is a start-up entry point, not an
+         Application. The merged APK's Application is :app's com.yhpl.app.GhostLockApp,
+         which calls App.initialize(this). -->
     <application
-            android:name=".App"
             android:allowBackup="true"
             android:dataExtractionRules="@xml/data_extraction_rules"
             android:fullBackupContent="@xml/backup_rules"

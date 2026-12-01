@@ -102,7 +102,7 @@ class ResetPasswordActivity : AppCompatActivity() {
 
             tvError.text = ""
             lifecycleScope.launch {
-                val repo = (application as App).getAuthRepository()
+                val repo = App.instance().getAuthRepository()
                 val result = repo.sendCodeWhenReset(email)
                 result.onSuccess {
                     tvError.text = getString(R.string.verification_code_sent_check)
@@ -140,7 +140,7 @@ class ResetPasswordActivity : AppCompatActivity() {
 
             setLoading(true)
             lifecycleScope.launch {
-                val repo = (application as App).getAuthRepository()
+                val repo = App.instance().getAuthRepository()
                 val result = repo.resetPassword(
                     email = email,
                     code = code,

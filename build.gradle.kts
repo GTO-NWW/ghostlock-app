@@ -1,11 +1,21 @@
 import java.util.Properties
 
+/* Plugin versions live in gradle/libs.versions.toml (shared with the included
+ * build), so AGP/Kotlin are never restated per build script. */
 plugins {
-    id("com.android.application") version "9.1.0" apply false
-    id("com.android.library") version "9.1.0" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.20" apply false
-    id("org.jetbrains.kotlin.jvm") version "2.4.20" apply false
+    alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.android.library) apply false
+    alias(libs.plugins.kotlin.compose) apply false
+    alias(libs.plugins.kotlin.jvm) apply false
 }
+
+/* Android build surface: one declaration for every module (:app, :drta, :ghostlock,
+ * :shell, :profile-core) instead of five copies of compileSdk/minSdk/Java level.
+ * The numbers come from the version catalog; modules read them from here. */
+extra["ghostlockCompileSdk"] = libs.versions.android.compileSdk.get().toInt()
+extra["ghostlockCompileSdkMinor"] = libs.versions.android.compileSdkMinor.get().toInt()
+extra["ghostlockMinSdk"] = libs.versions.android.minSdk.get().toInt()
+extra["ghostlockJavaVersion"] = JavaVersion.valueOf("VERSION_" + libs.versions.javaLevel.get())
 
 private fun localProperties(): Properties = Properties().also { properties ->
     val propertiesFile = rootProject.file("local.properties")

@@ -187,7 +187,7 @@ class MyGameAccountActivity : AppCompatActivity() {
         val progress = findViewById<View>(R.id.progress)
         progress.visibility = View.VISIBLE
         lifecycleScope.launch {
-            val repo = (application as App).consumerRepository
+            val repo = App.instance().consumerRepository
             repo.getGamePlatforms().onSuccess { platforms ->
                 platformOptions = listOf(allPlatformOption) + platforms.mapNotNull { platform ->
                     val value = platform.platform?.trim().orEmpty()

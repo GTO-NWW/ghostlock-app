@@ -108,7 +108,7 @@ class RegisterActivity : AppCompatActivity() {
 
             lifecycleScope.launch {
 
-                val repo = (application as App).getAuthRepository()
+                val repo = App.instance().getAuthRepository()
                 val result = repo.sendCode(email)
 
                 result.onSuccess {
@@ -151,7 +151,7 @@ class RegisterActivity : AppCompatActivity() {
 
             lifecycleScope.launch {
 
-                val repo = (application as App).getAuthRepository()
+                val repo = App.instance().getAuthRepository()
 
                 val result = repo.register(
                     password = DeviceUtil.md5(password),
