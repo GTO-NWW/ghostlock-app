@@ -6,10 +6,8 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -37,7 +35,7 @@ import java.security.MessageDigest
  * 首页容器：首页 / 战绩 / 我的 三个 Tab。
  * 其他页面保持原有实现，暂不改动。
  */
-class MainActivity : AppCompatActivity() {
+class DRTAMainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG_HOME = "tab_home"
@@ -251,7 +249,7 @@ class MainActivity : AppCompatActivity() {
                     // 标记已检查，防止本次生命周期内再次弹出
                     hasCheckedUpdate = true
                     withContext(Dispatchers.Main) {
-                        startActivity(Intent(this@MainActivity, UpdateActivity::class.java))
+                        startActivity(Intent(this@DRTAMainActivity, UpdateActivity::class.java))
                     }
                 }
             }

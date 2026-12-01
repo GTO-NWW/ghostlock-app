@@ -91,7 +91,7 @@
                 android:theme="@style/Theme.PokerGPT.SwipeBack" />
 
         <activity
-                android:name=".user.ui.MainActivity"
+                android:name=".user.ui.DRTAMainActivity"
                 android:launchMode="singleTop"
                 android:theme="@style/Theme.Drta" />
 

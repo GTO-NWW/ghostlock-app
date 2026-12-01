@@ -103,7 +103,7 @@ ksud late-load --kmi <kmi> --package-name <appId>          # 用户态阶段 + �
 
 事实比缓存更强一层：`[ksu_driver]` 描述符是**进程创建时**由内核发下来的，所以
 **任何在装载前创建的进程永远读不到 KernelSU**。因此管理面跑在自己的进程里
-（`ManagerActivity`，`android:process=":manager"`）：打开界面时才创建；`MainActivity` 在每次攻击成功后
+（`ManagerActivity`，`android:process=":manager"`）：打开界面时才创建；`EntranceActivity` 在每次攻击成功后
 用 `ActivityManager.killBackgroundProcesses` 把它丢掉，避免「装载前瞥过一眼」留下陈旧进程。
 （`ksud late-load` 自己那句 `am force-stop` 在前台 activity 的情况下并不会真正换进程，实测 `Start proc`
 时间戳可以证明。）

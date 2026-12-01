@@ -25,8 +25,6 @@ val appId = (findProperty("appId") as String?)?.takeIf(String::isNotBlank) ?: "c
 
 android {
     namespace = "com.yhpl.app"
-    /* compileSdk / minSdk / Java level come from the root build (version catalog),
-     * so every module compiles against the same platform. */
     compileSdk {
         version = release(rootProject.extra["ghostlockCompileSdk"] as Int) {
             minorApiLevel = rootProject.extra["ghostlockCompileSdkMinor"] as Int
@@ -43,13 +41,6 @@ android {
         targetSdk = rootProject.extra["ghostlockCompileSdk"] as Int
         versionCode = appVersionCode
         versionName = appVersionName
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        /* The androidTest manifest is merged with the *test* applicationId
-         * (`<applicationId>.test`), so `${applicationId}` cannot name the process the
-         * instrumentation itself runs in. This placeholder can, and stays correct
-         * under -PappId= overrides. */
         manifestPlaceholders["targetApplicationId"] = appId
     }
 

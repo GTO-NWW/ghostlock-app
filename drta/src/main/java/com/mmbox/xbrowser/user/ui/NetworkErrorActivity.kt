@@ -16,7 +16,7 @@ class NetworkErrorActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnRetry).setOnClickListener {
             if (NetworkUtils.isNetworkAvailable(this)) {
                 // 有网了，回首页
-                startActivity(Intent(this, MainActivity::class.java))
+                startActivity(Intent(this, DRTAMainActivity::class.java))
                 finish()
             } else {
                 // 依然没网络,弹出提示框提醒

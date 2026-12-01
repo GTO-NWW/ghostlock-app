@@ -4,7 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
-import com.mmbox.xbrowser.user.ui.MainActivity
+import com.mmbox.xbrowser.user.ui.DRTAMainActivity
 
 /**
  * Created by pugq on 2/24/26.
@@ -34,7 +34,7 @@ class RouterUtil {
             startMain("")
         }
         fun startMain(platform: String?) {
-            val intent = Intent(context, MainActivity::class.java)
+            val intent = Intent(context, DRTAMainActivity::class.java)
             intent.addFlags(
                 (Intent.FLAG_ACTIVITY_CLEAR_TOP
                         or Intent.FLAG_ACTIVITY_NEW_TASK

@@ -123,7 +123,7 @@ The descriptor itself is handed out when a process is created, so the real
 invariant is stronger: **any process created before the load can never talk to
 the kernel**. The management surface therefore runs in its own process
 (`ManagerActivity`, `android:process=":manager"`), started when the screen is
-opened, and `MainActivity` drops it after every run
+opened, and `EntranceActivity` drops it after every run
 (`ActivityManager.killBackgroundProcesses`) so a peek before the run cannot leave
 a stale process behind. `ksud late-load`'s own `am force-stop` does not replace a
 process whose activity is in front — the `Start proc` timestamps in logcat prove

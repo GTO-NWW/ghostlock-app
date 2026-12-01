@@ -11,7 +11,7 @@
         <!-- AppCompatActivity needs an AppCompat/Material theme; without this the host
              application theme (Theme.GhostLock, a DeviceDefault theme) makes onCreate throw. -->
         <activity
-                android:name=".MainActivity"
+                android:name=".ShellMainActivity"
                 android:theme="@style/Theme.DRTA" />
         <activity
                 android:name=".bubble.BubbleActivity"

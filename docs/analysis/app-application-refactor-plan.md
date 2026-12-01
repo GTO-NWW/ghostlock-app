@@ -9,7 +9,7 @@
 - Scope: `:app`, `:drta`, `:ghostlock` start-up classes, their manifests, and the call sites that
   took a `Context` from an `Application` cast.
 - Before the change `com.mmbox.xbrowser.App` (`:drta`) was the only Application: it extended
-  `com.ghostlock.app.GhostlockApplication` (`:ghostlock`) so that GhostLock's `MainActivity` could
+  `com.ghostlock.app.GhostlockApplication` (`:ghostlock`) so that GhostLock's `EntranceActivity` could
   read `application as GhostlockApplication`. `:app` owned no Application at all.
 - Consequence: `:drta` could not compile without `:ghostlock`, and every `:drta` screen reached its
   repositories with `(application as App)`.
@@ -122,7 +122,7 @@ Invariants:
   place that binds data implementations to domain ports.
 - The main-process gate (`packageName.equals(processName)`) still guards `handleAPP()` and
   `ShellInit.onAppCreate()`; `:manager` and utility processes keep the light path.
-- The repository is one instance per process (lazy in the host) instead of one per `MainActivity`.
+- The repository is one instance per process (lazy in the host) instead of one per `EntranceActivity`.
 
 ## Verification evidence
 
@@ -157,12 +157,12 @@ required gate is an APK install with a cold start; the remaining risk is a runti
 
 - `ShellInit` / `ShellApp` (the `:shell` façade) and the drta business initialisation order.
 - Every resource, theme, icon, launcher filter, and the `:app` manifest overrides.
-- `MainActivity`'s ViewModel factory, `GhostlockViewModel`, and the repository API.
+- `EntranceActivity`'s ViewModel factory, `GhostlockViewModel`, and the repository API.
 - The `:app` harness activity (`com.yhpl.app.MainActivity`) and the `:manager` process activity.
 
 ## Progress
 
-- [x] `:ghostlock`: composition root + `GhostlockHost` + `MainActivity`
+- [x] `:ghostlock`: composition root + `GhostlockHost` + `EntranceActivity`
 - [x] `:drta`: start-up singleton, 31 cast sites, 6 `Context` sites
 - [x] `:app`: `GhostLockApp` + manifest identity
 - [x] Verification batch (build debug/release, unit tests, lint, dex check)

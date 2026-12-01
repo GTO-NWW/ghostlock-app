@@ -122,13 +122,13 @@ class HomeFragment : Fragment() {
         setupGameEntries(view)
 
         view.findViewById<View>(R.id.ivUserAvatar).setOnClickListener {
-            (activity as? MainActivity)?.selectTab(MainActivity.TAB_PROFILE)
+            (activity as? DRTAMainActivity)?.selectTab(DRTAMainActivity.TAB_PROFILE)
         }
         view.findViewById<View>(R.id.cardTodayRecord).setOnClickListener {
-            (activity as? MainActivity)?.selectTab(MainActivity.TAB_RECORDS)
+            (activity as? DRTAMainActivity)?.selectTab(DRTAMainActivity.TAB_RECORDS)
         }
         view.findViewById<View>(R.id.cardOverallRecord).setOnClickListener {
-            (activity as? MainActivity)?.selectTab(MainActivity.TAB_RECORDS)
+            (activity as? DRTAMainActivity)?.selectTab(DRTAMainActivity.TAB_RECORDS)
         }
         view.findViewById<View>(R.id.btnRecharge).setOnClickListener {
             startActivity(Intent(requireContext(), RechargeActivity::class.java))

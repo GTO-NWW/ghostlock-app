@@ -7,7 +7,7 @@
 - 分支 `local/drta`；改动前工作树：`46057958`（SYNC）加上未提交的 version catalog 批次。
 - 影响范围：`:app`、`:drta`、`:ghostlock` 的启动类与清单，以及所有从 Application 强转取 Context 的调用点。
 - 改动前 `com.mmbox.xbrowser.App`（`:drta`）是唯一的 Application：它继承
-  `com.ghostlock.app.GhostlockApplication`（`:ghostlock`），只为了 GhostLock 的 `MainActivity`
+  `com.ghostlock.app.GhostlockApplication`（`:ghostlock`），只为了 GhostLock 的 `EntranceActivity`
   能写 `application as GhostlockApplication`。`:app` 自己没有任何 Application。
 - 后果：`:drta` 编译离不开 `:ghostlock`；`:drta` 每个界面都用 `(application as App)` 取仓库。
 
@@ -112,7 +112,7 @@ sequenceDiagram
 - `GhostLockApp` 是 `GhostlockHost` 的唯一实现者。`createRepository()` 仍是唯一把数据实现绑定到领域端口的地方。
 - 主进程门禁（`packageName.equals(processName)`）照旧守着 `handleAPP()` 与 `ShellInit.onAppCreate()`；
   `:manager` 等工具进程仍走轻量路径。
-- 仓库从「每个 `MainActivity` 一个实例」变为「每个进程一个实例」（宿主里 lazy）。
+- 仓库从「每个 `EntranceActivity` 一个实例」变为「每个进程一个实例」（宿主里 lazy）。
 
 ## 验证证据
 
@@ -143,12 +143,12 @@ sequenceDiagram
 
 - `ShellInit` / `ShellApp`（`:shell` 门面）以及 drta 业务初始化顺序。
 - 全部资源、主题、图标、launcher filter，以及 `:app` 清单里的各项覆盖项。
-- `MainActivity` 的 ViewModel 工厂、`GhostlockViewModel`、仓库 API。
+- `EntranceActivity` 的 ViewModel 工厂、`GhostlockViewModel`、仓库 API。
 - `:app` 的 harness Activity（`com.yhpl.app.MainActivity`）与 `:manager` 进程的 Activity。
 
 ## 进度
 
-- [x] `:ghostlock`：组装根 + `GhostlockHost` + `MainActivity`
+- [x] `:ghostlock`：组装根 + `GhostlockHost` + `EntranceActivity`
 - [x] `:drta`：启动单例、31 处强转、6 处 `Context` 调用
 - [x] `:app`：`GhostLockApp` + 清单身份
 - [x] 验证批次（debug/release 构建、单测、lint、dex 核对）

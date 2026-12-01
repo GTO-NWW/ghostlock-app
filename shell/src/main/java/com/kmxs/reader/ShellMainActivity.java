@@ -42,7 +42,7 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
 
-public class MainActivity extends AppCompatActivity implements GhostLog {
+public class ShellMainActivity extends AppCompatActivity implements GhostLog {
 
     private static final int MAX_LOG_LINES = 20;
     private static final long LOG_FLUSH_MS = 80L;

@@ -99,7 +99,7 @@ class LoginActivity : AppCompatActivity() {
                 setLoading(false)
                 result.onSuccess {
                     // 保存登录的账号密码
-                    startActivity(Intent(this@LoginActivity, MainActivity::class.java))
+                    startActivity(Intent(this@LoginActivity, DRTAMainActivity::class.java))
                     finish()
                 }.onFailure { e ->
                     tvError.text = e.message ?: getString(R.string.login_failed)

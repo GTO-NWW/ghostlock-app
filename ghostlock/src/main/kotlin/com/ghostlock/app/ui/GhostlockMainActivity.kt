@@ -24,7 +24,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ghostlock.app.GhostlockHost
 import com.ghostlock.app.R
 
-class MainActivity : ComponentActivity() {
+class GhostlockMainActivity : ComponentActivity() {
     private val viewModel by viewModels<GhostlockViewModel> {
         viewModelFactory {
             initializer { GhostlockViewModel((application as GhostlockHost).ghostlockRepository) }

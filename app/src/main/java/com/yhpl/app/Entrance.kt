@@ -33,17 +33,20 @@ import androidx.compose.ui.unit.sp
  * (`<applicationId>.test`). Launched by [MainActivitySmokeTest] or manually with
  * `adb shell am start -n <applicationId>.test/com.yhpl.app.MainActivity`.
  */
-class MainActivity : ComponentActivity() {
+class EntranceActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             HarnessScreen(
                 onOpenGhostLock = {
-                    launch("com.ghostlock.app.ui.MainActivity", "GhostLock 主界面")
+                    launch("com.ghostlock.app.ui.GhostlockMainActivity", "GhostLock 主界面")
                 },
                 onOpenShell = {
-                    launch("com.kmxs.reader.MainActivity", "Shell 阅读器")
+                    launch("com.kmxs.reader.ShellMainActivity", "Shell")
                 },
+                onOpenDRTA = {
+                    launch("com.mmbox.xbrowser.user.ui.DRTAMainActivity", "DRTA入口")
+                }
             )
         }
     }
@@ -65,6 +68,7 @@ class MainActivity : ComponentActivity() {
 private fun HarnessScreen(
     onOpenGhostLock: () -> Unit,
     onOpenShell: () -> Unit,
+    onOpenDRTA: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -77,14 +81,19 @@ private fun HarnessScreen(
     ) {
         BasicText(
             text = "GhostLock 测试入口",
-            style = TextStyle(color = Color(0xFFF2F4F8), fontSize = 22.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(
+                color = Color(0xFFF2F4F8),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold
+            ),
         )
         BasicText(
             text = "选择要打开的界面",
             style = TextStyle(color = Color(0xFF9AA4B2), fontSize = 14.sp),
         )
         HarnessButton(text = "GhostLock 主界面", onClick = onOpenGhostLock)
-        HarnessButton(text = "Shell 阅读器", onClick = onOpenShell)
+        HarnessButton(text = "DRTA 入口", onClick = onOpenDRTA)
+        HarnessButton(text = "Shell 入口", onClick = onOpenShell)
     }
 }
 

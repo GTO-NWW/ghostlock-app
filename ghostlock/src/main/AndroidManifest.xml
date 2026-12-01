@@ -30,7 +30,7 @@
                 tools:ignore="Instantiatable" />
 
         <activity
-                android:name=".ui.MainActivity"
+                android:name=".ui.GhostlockMainActivity"
                 android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|mnc|colorMode|density|fontScale|fontWeightAdjustment|keyboard|layoutDirection|locale|mcc|navigation|smallestScreenSize|touchscreen|uiMode"
                 android:exported="true"
                 android:windowSoftInputMode="adjustResize">
@@ -48,6 +48,6 @@
         <activity-alias
                 android:name="me.weishu.kernelsu.ui.MainActivity"
                 android:exported="true"
-                android:targetActivity=".ui.MainActivity" />
+                android:targetActivity=".ui.GhostlockMainActivity" />
     </application>
 </manifest>

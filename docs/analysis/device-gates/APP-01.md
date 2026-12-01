@@ -159,7 +159,7 @@ ViewModel 创建时尝试一次 → 永远不重试。也就是说不是"重启�
 | 时间 | 事件 |
 |---|---|
 | 00:58:49 | 运行开始，`Download/sys-debug/20261130-005849` 建目录 |
-| 00:59:10.911 | 旧进程 10270 的 `MainActivity` 窗口 channel 断开（`PROCESS ENDED`） |
+| 00:59:10.911 | 旧进程 10270 的 `EntranceActivity` 窗口 channel 断开（`PROCESS ENDED`） |
 | 00:59:11.003 | 新进程 11922 起来（`PROCESS STARTED`，随后有 OPEN transition、`VRI[MainActivity]`） |
 
 也就是说 force-stop 到重启只有 **0.1 s**，而 `awaitRunLogTail` 有 12 s 等待窗口，脚本的

@@ -27,7 +27,7 @@
              调试入口。GhostLock 自己的 LAUNCHER intent-filter 在这里摘掉，它的界面由调试入口
              按钮显式启动（com.ghostlock.app.ui.MainActivity，exported 仍为 true）。 -->
         <activity
-                android:name="com.ghostlock.app.ui.MainActivity"
+                android:name="com.ghostlock.app.ui.GhostlockMainActivity"
                 android:exported="true">
             <!-- 只摘掉 LAUNCHER 过滤器，activity 本身仍 exported，调试入口按钮直接拉它。 -->
             <intent-filter tools:node="remove">
@@ -37,9 +37,8 @@
         </activity>
 
         <activity
-                android:name="com.yhpl.app.MainActivity"
+                android:name="com.yhpl.app.EntranceActivity"
                 android:exported="true"
-                android:label="GhostLock Harness"
                 android:theme="@android:style/Theme.DeviceDefault.DayNight" >
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
