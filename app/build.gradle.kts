@@ -53,21 +53,14 @@ android {
 
     val properties = Properties()
     runCatching { properties.load(project.rootProject.file("local.properties").inputStream()) }
-    val keystorePath = (properties.getProperty("KEYSTORE_PATH") ?: System.getenv("KEYSTORE_PATH"))?.trim()?.takeIf { it.isNotEmpty() }
-    val keystorePwd = properties.getProperty("KEYSTORE_PASS") ?: System.getenv("KEYSTORE_PASS")
-    val alias = properties.getProperty("KEY_ALIAS") ?: System.getenv("KEY_ALIAS")
-    val pwd = properties.getProperty("KEY_PASSWORD") ?: System.getenv("KEY_PASSWORD")
-    val keystoreFile = keystorePath?.let(::file)?.takeIf { it.isFile && it.length() > 0L }
-    if (keystoreFile != null) {
-        signingConfigs {
-            create("release") {
-                storeFile = keystoreFile
-                storePassword = keystorePwd
-                keyAlias = alias
-                keyPassword = pwd
-                enableV2Signing = true
-                enableV3Signing = true
-            }
+    signingConfigs {
+        create("release") {
+            storeFile = file("../docs/key.keystore")
+            storePassword = "android"
+            keyAlias = "alias"
+            keyPassword = "android"
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
     buildTypes {
@@ -78,10 +71,10 @@ android {
             vcsInfo.include = false
             // Consumer rules travel with the :ghostlock AAR.
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.getByName(if (keystoreFile != null) "release" else "debug")
+            signingConfig = signingConfigs.getByName("release")
         }
         debug {
-            signingConfig = signingConfigs.getByName(if (keystoreFile != null) "release" else "debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     buildFeatures {
@@ -135,7 +128,7 @@ base {
  * root-project tasks, so the packaging tasks are wired to them explicitly. */
 tasks.matching { task ->
     (task.name.startsWith("merge") && task.name.endsWith("JniLibFolders")) ||
-        (task.name.startsWith("merge") && task.name.endsWith("NativeLibs"))
+            (task.name.startsWith("merge") && task.name.endsWith("NativeLibs"))
 }.configureEach {
     dependsOn(rootProject.tasks.named("prepareGhostlockJniLibs"))
     dependsOn(rootProject.tasks.named("prepareGhostlockExtractJniLibs"))

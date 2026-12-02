@@ -38,6 +38,7 @@ import com.mmbox.xbrowser.poker.PokerPlatform
 import com.mmbox.xbrowser.user.data.local.TokenManager
 import com.mmbox.xbrowser.user.data.repository.ConsumerRepository
 import com.mmbox.xbrowser.user.dialog.SwitchLineDialog
+import com.mmbox.xbrowser.user.permission.DevicePermissionGate
 import com.mmbox.xbrowser.utils.CacheUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -79,25 +80,25 @@ class HomeFragment : Fragment() {
         }
     }
 
-    private val locationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-            val platform = pendingPlatform
-            pendingPlatform = null
-            if (platform.isNullOrEmpty()) {
-                return@registerForActivityResult
-            }
-            val allGranted = granted.values.all { it }
-            if (allGranted) {
-                RouterUtil.startPokerH5(platform)
-            } else {
-                Toast.makeText(
-                    requireContext(),
-                    R.string.gps_permission_disabled,
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
+    /**
+     * 前台定位（精/粗）结果。Android 11+ 不允许和后台定位同一次申请，所以拿到前台授权后
+     * 还要再起飞一次后台定位的申请。
+     */
+    private val foregroundLocationLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            onLocationPermissionResult()
         }
+
+    /** 后台定位（「始终允许」）结果；系统在 Android 11+ 用整页 UI，回来时 [onResume] 也会兜一次。 */
+    private val backgroundLocationLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            onLocationPermissionResult()
+        }
+
     private var pendingPlatform: String? = null
+
+    /** 已发出、还没出结果的申请阶段；仅用于区分「前台刚给、该继续申请后台」和「这次被拒」。 */
+    private var awaitingLocationStep: DevicePermissionGate.LocationStep? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -312,24 +313,86 @@ class HomeFragment : Fragment() {
         }
     }
 
+    /**
+     * 启动前的定位门禁。定位不是一次能给全的：前台（精/粗）一次，后台（「始终允许」）再一次，
+     * 申请哪一级由 [DevicePermissionGate.nextLocationStep] 回答，这里只负责起飞并在结果里接力。
+     */
     private fun requestStartPermission(platform: String) {
-//        pendingPlatform = platform
-//        RouterUtil.startPokerH5(platform)
+        pendingPlatform = platform
+        when (DevicePermissionGate.nextLocationStep()) {
+            DevicePermissionGate.LocationStep.Granted -> startPendingGame()
+            DevicePermissionGate.LocationStep.Foreground -> {
+                awaitingLocationStep = DevicePermissionGate.LocationStep.Foreground
+                foregroundLocationLauncher.launch(
+                    DevicePermissionGate.foregroundLocationPermissions
+                )
+            }
 
-        val permissions = arrayOf(
-            android.Manifest.permission.ACCESS_FINE_LOCATION,
-            android.Manifest.permission.ACCESS_COARSE_LOCATION
-        )
-        val granted = permissions.all {
-            androidx.core.content.ContextCompat.checkSelfPermission(requireContext(), it) ==
-                    android.content.pm.PackageManager.PERMISSION_GRANTED
+            DevicePermissionGate.LocationStep.Background -> requestBackgroundLocation()
         }
-        if (granted) {
-            RouterUtil.startPokerH5(platform)
+    }
+
+    private fun requestBackgroundLocation() {
+        awaitingLocationStep = DevicePermissionGate.LocationStep.Background
+        backgroundLocationLauncher.launch(DevicePermissionGate.backgroundLocationPermission)
+    }
+
+    /**
+     * 申请结果统一在这里判定，不信任 launcher 的布尔值：Android 11+ 的后台定位弹的是系统整页，
+     * 回调与回到页面（[onResume]）的先后在个别 ROM 上不一致，实际授权状态才是唯一依据。
+     */
+    private fun onLocationPermissionResult() {
+        if (pendingPlatform.isNullOrEmpty()) {
             return
         }
-        pendingPlatform = platform
-        locationPermissionLauncher.launch(permissions)
+        val awaited = awaitingLocationStep
+        awaitingLocationStep = null
+        when (DevicePermissionGate.nextLocationStep()) {
+            DevicePermissionGate.LocationStep.Granted -> startPendingGame()
+
+            /* 前台仍没给：这次就是被拒（前台对话框一次问全精/粗定位）。 */
+            DevicePermissionGate.LocationStep.Foreground -> failPendingGame()
+
+            /* 后台还缺：只有「刚给完前台」才继续递进，否则说明这次后台没给，不再原地重复弹框。 */
+            DevicePermissionGate.LocationStep.Background ->
+                if (awaited == DevicePermissionGate.LocationStep.Foreground) {
+                    requestBackgroundLocation()
+                } else {
+                    failPendingGame()
+                }
+        }
+    }
+
+    /**
+     * 后台定位的申请在 Android 11+ 是一整页系统 UI，个别 ROM 上回页面（onResume）会早于
+     * 权限回调；这里只在「已经全给」时先把游戏起起来，没给全就交给回调判定，
+     * 避免申请还在进行中就被误当成失败。
+     */
+    override fun onResume() {
+        super.onResume()
+        if (pendingPlatform != null && DevicePermissionGate.isLocationGranted) {
+            startPendingGame()
+        }
+    }
+
+    private fun startPendingGame() {
+        val platform = pendingPlatform ?: return
+        pendingPlatform = null
+        awaitingLocationStep = null
+        RouterUtil.startPokerH5(platform)
+    }
+
+    private fun failPendingGame() {
+        pendingPlatform = null
+        awaitingLocationStep = null
+        if (!isAdded) {
+            return
+        }
+        Toast.makeText(
+            requireContext(),
+            R.string.gps_permission_disabled,
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
 

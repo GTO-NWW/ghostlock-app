@@ -20,17 +20,10 @@
             </intent-filter>
         </activity>
 
-        <!-- 手动测试入口（GhostLock / DRTA / Shell 三个界面）。不再是 LAUNCHER，但保持
-             exported，方便 `adb shell am start -n <applicationId>/com.yhpl.app.EntranceActivity`。 -->
         <activity
                 android:name="com.yhpl.app.EntranceActivity"
                 android:exported="true"
-                android:theme="@android:style/Theme.DeviceDefault.DayNight" >
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+                android:theme="@android:style/Theme.DeviceDefault.DayNight"/>
     </application>
 
 </manifest>

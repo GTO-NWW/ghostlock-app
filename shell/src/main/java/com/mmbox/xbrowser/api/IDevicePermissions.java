@@ -23,7 +23,13 @@ public interface IDevicePermissions {
     /** 真机且已 Root（页面第 1 步「设备环境」）。 */
     boolean isDeviceReady();
 
-    /** 定位权限（粗定位与精定位都已授权，页面第 2 步）。 */
+    /**
+     * 定位权限（页面第 2 步）：精定位、粗定位与后台定位（「始终允许」）都已授权。
+     *
+     * <p>后台定位必须算进来且不能和前台定位一起申请：Android 11+（targetSdk 30+）把
+     * {@code ACCESS_BACKGROUND_LOCATION} 从前台对话框里摘掉了，只能在前台授权后再单独申请一次。
+     * 实现负责把这一步拆开，调用方只读结论。
+     */
     boolean isLocationGranted();
 
     /** 「安装未知来源应用」权限（页面第 3 步）。 */

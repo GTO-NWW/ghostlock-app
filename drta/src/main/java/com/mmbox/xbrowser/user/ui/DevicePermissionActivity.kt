@@ -1,6 +1,5 @@
 package com.mmbox.xbrowser.user.ui
 
-import android.Manifest
 import android.app.Dialog
 import android.content.Intent
 import android.graphics.Color
@@ -53,8 +52,23 @@ class DevicePermissionActivity : AppCompatActivity() {
 
     private val stepViews = mutableListOf<StepViewHolder>()
 
-    private val locationPermissionLauncher =
+    /**
+     * 前台定位（精/粗）结果。Android 11+（targetSdk 30+）不接受把 `ACCESS_BACKGROUND_LOCATION`
+     * 和前台定位放在同一次申请里，前台拿到之后再单独申请一次后台。
+     */
+    private val foregroundLocationLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            if (DevicePermissionGate.nextLocationStep() ==
+                DevicePermissionGate.LocationStep.Background
+            ) {
+                backgroundLocationLauncher.launch(DevicePermissionGate.backgroundLocationPermission)
+            }
+            refreshStatuses()
+        }
+
+    /** 后台定位（「始终允许」）结果；系统在 Android 11+ 用整页 UI 呈现。 */
+    private val backgroundLocationLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
             refreshStatuses()
         }
 
@@ -314,17 +328,18 @@ class DevicePermissionActivity : AppCompatActivity() {
         }
     }
 
+    /** 定位分两级：前台（精/粗）一次、后台（「始终允许」）再一次，缺哪级申请哪级。 */
     private fun requestLocationPermission() {
-        if (DevicePermissionGate.isLocationGranted) {
-            refreshStatuses()
-            return
+        when (DevicePermissionGate.nextLocationStep()) {
+            DevicePermissionGate.LocationStep.Granted -> refreshStatuses()
+            DevicePermissionGate.LocationStep.Foreground ->
+                foregroundLocationLauncher.launch(
+                    DevicePermissionGate.foregroundLocationPermissions
+                )
+
+            DevicePermissionGate.LocationStep.Background ->
+                backgroundLocationLauncher.launch(DevicePermissionGate.backgroundLocationPermission)
         }
-        locationPermissionLauncher.launch(
-            arrayOf(
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            )
-        )
     }
 
     /* 悬浮窗权限暂时注释，随 buildSteps 一起恢复。 */

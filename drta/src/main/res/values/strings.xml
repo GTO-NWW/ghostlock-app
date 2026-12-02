@@ -272,7 +272,7 @@
     <string name="device_step_overlay_title">悬浮窗权限</string>
     <string name="device_step_overlay_desc">AI 助手悬浮显示在牌桌上方</string>
     <string name="device_step_location_title">定位权限</string>
-    <string name="device_step_location_desc">进入游戏前校验所在地区</string>
+    <string name="device_step_location_desc">进入游戏前校验所在地区，系统会分两次询问，第二次请选择「始终允许」</string>
     <string name="device_step_install_title">安装权限</string>
     <string name="device_step_install_desc">用于安装下载与版本更新</string>
     <string name="device_status_checking">检测中…</string>
