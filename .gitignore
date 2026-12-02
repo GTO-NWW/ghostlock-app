@@ -20,3 +20,4 @@ target/
 /src/.codex/config.toml
 /ghostlock *
 docs/device
+app/release
