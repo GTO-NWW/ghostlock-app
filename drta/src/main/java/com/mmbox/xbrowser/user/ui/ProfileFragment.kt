@@ -10,6 +10,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import com.kmxs.reader.sdk.Shiply.Companion.checkupdate
 import com.mmbox.xbrowser.App
 import com.mmbox.xbrowser.R
 import com.mmbox.xbrowser.user.data.local.AppLanguageStore
@@ -68,7 +69,8 @@ class ProfileFragment : Fragment() {
             LanguagePickerDialog.show(requireActivity() as androidx.appcompat.app.AppCompatActivity)
         }
         bindMenuRow(view, R.id.appUpgrade, R.string.version_update, R.drawable.ic_drta_download) {
-            startActivity(Intent(requireContext(), UpdateActivity::class.java))
+//            startActivity(Intent(requireContext(), UpdateActivity::class.java))
+            checkupdate(true)
         }
 
         view.findViewById<View>(R.id.itemLogout).setOnClickListener {

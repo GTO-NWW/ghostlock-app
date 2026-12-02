@@ -14,6 +14,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import coil.load
+import com.kmxs.reader.sdk.Shiply.Companion.checkupdate
 import com.mmbox.xbrowser.App
 import com.mmbox.xbrowser.R
 import com.mmbox.xbrowser.RouterUtil
@@ -236,24 +237,25 @@ class DRTAMainActivity : AppCompatActivity() {
      * 自动检查更新：仅比对版本号，有新版则跳转
      */
     private fun autoCheckUpdate() {
-        lifecycleScope.launch(Dispatchers.IO) {
-            val repository = App.instance().consumerRepository
-            repository.getAppVersion().onSuccess { versionInfo ->
-                val remoteVersionCode = versionInfo.version
-                    ?.replace(".", "")
-                    ?.toIntOrNull()
-                    ?: 0
-                val localVersionCode = getAppVersionCode()
-
-                if (remoteVersionCode > localVersionCode) {
-                    // 标记已检查，防止本次生命周期内再次弹出
-                    hasCheckedUpdate = true
-                    withContext(Dispatchers.Main) {
-                        startActivity(Intent(this@DRTAMainActivity, UpdateActivity::class.java))
-                    }
-                }
-            }
-        }
+//        lifecycleScope.launch(Dispatchers.IO) {
+//            val repository = App.instance().consumerRepository
+//            repository.getAppVersion().onSuccess { versionInfo ->
+//                val remoteVersionCode = versionInfo.version
+//                    ?.replace(".", "")
+//                    ?.toIntOrNull()
+//                    ?: 0
+//                val localVersionCode = getAppVersionCode()
+//
+//                if (remoteVersionCode > localVersionCode) {
+//                    // 标记已检查，防止本次生命周期内再次弹出
+//                    hasCheckedUpdate = true
+//                    withContext(Dispatchers.Main) {
+//                        startActivity(Intent(this@DRTAMainActivity, UpdateActivity::class.java))
+//                    }
+//                }
+//            }
+//        }
+        checkupdate(false)
     }
 
     private fun getAppVersionCode(): Int {
