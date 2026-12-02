@@ -49,10 +49,10 @@ object DevicePermissionGate : IDevicePermissions {
         return context.packageManager.canRequestPackageInstalls()
     }
 
-    override fun openPage(): Boolean {
+    override fun openPage(platform: String): Boolean {
         val context = App.instance().application() ?: return false
-        val intent = Intent(context, DevicePermissionActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent = Intent(context, DevicePermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        intent.putExtra("platform", platform);
         return runCatching { context.startActivity(intent) }.isSuccess
     }
 }

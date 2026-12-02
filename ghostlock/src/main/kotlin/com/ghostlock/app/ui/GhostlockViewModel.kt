@@ -46,8 +46,13 @@ sealed interface GhostlockEffect {
     /** The management surface lives in its own process (see ManagerActivity). */
     data object OpenManager : GhostlockEffect
 
-    /** Drops that process after a run so its cached bridge answer cannot survive. */
-    data object ResetManagerProcess : GhostlockEffect
+    /**
+     * A run loaded the module: the app now holds root for this boot.
+     *
+     * The surface closes its log sheet, says so, and hands the app's own KernelSU entry
+     * to a post-load `:manager` process (see [GhostlockMainActivity]).
+     */
+    data object RootGranted : GhostlockEffect
 }
 
 private const val OverwriteSummaryLimit = 12
@@ -927,7 +932,7 @@ class GhostlockViewModel(
                 val code = runExploitUseCase(pair, useShizuku, ::appendLog)
                 appendLog(if (code == 0) "result: exploit completed" else "result: exploit failed (exit code=$code)")
                 appendLog("exit code=$code")
-                if (code == 0) send(GhostlockEffect.ResetManagerProcess)
+                if (code == 0) send(GhostlockEffect.RootGranted)
             } finally {
                 endOperation()
                 send(GhostlockEffect.KeepScreenAwake(false))
@@ -937,6 +942,16 @@ class GhostlockViewModel(
 
     fun onCloseExecutionSheet() {
         if (running && !state.value.executionSheetDismissible) return
+        mutableState.update { it.copy(executionSheetVisible = false) }
+    }
+
+    /**
+     * 授权成功后日志面板自动收起。
+     *
+     * 不走 [onCloseExecutionSheet]：它守着「运行中且不可关」——而 [GhostlockEffect.RootGranted]
+     * 可能在 `endOperation()` 之前就被分发（成功是终态，没有需要再等的东西）。
+     */
+    fun onRootGranted() {
         mutableState.update { it.copy(executionSheetVisible = false) }
     }
 

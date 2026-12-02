@@ -46,6 +46,7 @@ class DevicePermissionActivity : AppCompatActivity() {
     private lateinit var llSteps: LinearLayout
     private lateinit var tvProgress: TextView
     private lateinit var btnOpenWePoker: Button
+    private lateinit var platform: String
 
     private var envResult: DeviceEnvChecker.Result? = null
     private var envChecking = false
@@ -72,9 +73,14 @@ class DevicePermissionActivity : AppCompatActivity() {
         llSteps = findViewById(R.id.llSteps)
         tvProgress = findViewById(R.id.tvProgress)
         btnOpenWePoker = findViewById(R.id.btnOpenWePoker)
+        platform = intent.getStringExtra("platform") ?: ""
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
         findViewById<View>(R.id.btnHelp).setOnClickListener { showHelpDialog() }
+
+        if (platform.isEmpty()) {
+            btnOpenWePoker.visibility = View.GONE
+        }
         btnOpenWePoker.setOnClickListener {
             App.mixpanel(this).track(
                 "game_entry_clicked",
@@ -151,7 +157,12 @@ class DevicePermissionActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 1
             )
-            setBackgroundColor(ContextCompat.getColor(this@DevicePermissionActivity, R.color.drta_line))
+            setBackgroundColor(
+                ContextCompat.getColor(
+                    this@DevicePermissionActivity,
+                    R.color.drta_line
+                )
+            )
         }
     }
 
@@ -199,18 +210,22 @@ class DevicePermissionActivity : AppCompatActivity() {
                 envHolder.status.text = getString(R.string.device_status_checking)
                 envHolder.status.setTextColor(pendingColor)
             }
+
             env == null -> {
                 envHolder.status.text = getString(R.string.device_status_checking)
                 envHolder.status.setTextColor(pendingColor)
             }
+
             env.isEmulator -> {
                 envHolder.status.text = getString(R.string.device_status_emulator)
                 envHolder.status.setTextColor(pendingColor)
             }
+
             env.hasRoot -> {
                 envHolder.status.text = getString(R.string.device_status_real_rooted)
                 envHolder.status.setTextColor(doneColor)
             }
+
             else -> {
                 envHolder.status.text = getString(R.string.device_status_real_unrooted)
                 envHolder.status.setTextColor(pendingColor)
@@ -354,7 +369,7 @@ class DevicePermissionActivity : AppCompatActivity() {
             requestLocationPermission()
             return
         }
-        RouterUtil.startPokerH5(PokerPlatform.WE)
+        RouterUtil.startPokerH5(platform ?: "")
     }
 
     // ---------------- 帮助弹窗 ----------------
@@ -372,7 +387,8 @@ class DevicePermissionActivity : AppCompatActivity() {
             )
             setGravity(Gravity.CENTER)
         }
-        content.findViewById<TextView>(R.id.tvDialogBody).text = getString(R.string.device_help_body)
+        content.findViewById<TextView>(R.id.tvDialogBody).text =
+            getString(R.string.device_help_body)
         content.findViewById<View>(R.id.btnDialogConfirm).setOnClickListener { dialog.dismiss() }
         dialog.show()
         dialog.window?.setLayout(

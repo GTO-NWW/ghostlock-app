@@ -125,9 +125,9 @@ The descriptor itself is handed out when a process is created, so the real
 invariant is stronger: **any process created before the load can never talk to
 the kernel**. The management surface therefore runs in its own process
 (`ManagerActivity`, `android:process=":manager"`), started when the screen is
-opened, and `EntranceActivity` drops it after every run
-(`ActivityManager.killBackgroundProcesses`) so a peek before the run cannot leave
-a stale process behind. `ksud late-load`'s own `am force-stop` does not replace a
+opened, and the run's success handler (`GhostlockEffect.RootGranted` in
+`GhostlockMainActivity`) drops it (`ActivityManager.killBackgroundProcesses`) so a
+peek before the run cannot leave a stale process behind — see §4e. `ksud late-load`'s own `am force-stop` does not replace a
 process whose activity is in front — the `Start proc` timestamps in logcat prove
 it.
 
@@ -189,6 +189,55 @@ sequenceDiagram
   reported as `false`, and the page shows a toast instead of doing nothing or crashing.
   This is the only place that knows `GhostlockMainActivity` — `:drta` neither depends on
   `:ghostlock` nor spells out its class name.
+
+## 4e. After a successful run: the app's own grant
+
+A run that loads the module makes this app the manager (§4b), so the first entry the
+surface should show is the app itself, granted, with a profile that actually means
+something. The success path therefore writes the app's own superuser entry: `allowSu`,
+root mode **custom** (not a template), with the template skeleton's parameters, while the
+log sheet closes. `rootTemplate` is deliberately `null`: the kernel stores the name but
+never resolves it, so a template entry would look configured and change nothing.
+
+```mermaid
+sequenceDiagram
+    participant V as GhostlockViewModel (main process)
+    participant A as GhostlockMainActivity
+    participant F as filesDir/root-grant-pending
+    participant S as RootGrantService (:manager)
+    participant K as kernel (setAppProfile / profile cached per process)
+    V->>A: RootGranted (run exit code 0)
+    A->>A: close the log sheet + toast
+    A->>F: markPending (file, not SharedPreferences)
+    A->>S: killBackgroundProcesses, then start after a short settle (500 ms)
+    S->>K: setAppProfile(own entry)
+    K-->>S: true → clear the marker
+    Note over S,K: a write that fails (lost kill race, pre-load process) keeps the marker<br/>and ManagerActivity retries when the surface opens
+```
+
+| template skeleton (`TemplatesScreen.skeleton()`) | `Natives.Profile` |
+| ------------------------------------------------ | ----------------- |
+| `namespace: INHERITED` | `namespace = Natives.Namespace.INHERITED` |
+| `uid`/`gid` = `ROOT_UID`/`ROOT_GID` | `uid = 0`, `gid = 0` |
+| `groups: ["SYSTEM"]` | `groups = [1000]` (via `Groups`) |
+| 8 `CAP_*` names | bits `1,2,13,17,19,20,21,23` (via `Capabilities`) |
+| `context: "u:r:ksu:s0"` | same |
+| `flags: ["NO_NEW_PRIVS"]` | `AppProfileRules.FLAG_NO_NEW_PRIVS` |
+| `rules: []` | untouched (`set-sepolicy` is not called) |
+
+Two invariants shape the control flow:
+
+- **The writer has to be a post-load process.** The main process ran the attack, so it
+existed before the load and cannot call `Natives` (§4c); the write therefore happens in
+`:manager` (`RootGrantService`, plus the retry in `ManagerActivity`).
+- **The hand-off is a file** (`<filesDir>/root-grant-pending`), not `SharedPreferences`
+(not multi-process safe). Presence means "a grant is owed"; the marker is cleared only
+after `setAppProfile` answers true, so a lost race is retried by the next `:manager`
+process instead of being dropped.
+
+Every successful run re-marks the entry, i.e. the profile is **overwritten** with these
+values each time — a manual edit in the app-profile screen does not survive the next run.
+`nonRootUseDefault` and `umountModules` keep the bridge defaults.
 
 ## 5. Contracts that must not break
 

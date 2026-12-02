@@ -23,6 +23,7 @@
 <string name="builtin_immutable_notice">Perfis integrados não podem ser editados. Para usar parâmetros personalizados, edite as substituições e salve o resultado como um novo perfil.</string>
 <string name="builtin_profile_label">Perfil integrado: %1$s</string>
 <string name="cancel">Cancelar</string>
+<string name="root_granted">Root concedido</string>
 <string name="copied">Registro copiado</string>
 <string name="cpu_pair_custom">Personalizado (%1$s)</string>
 <string name="cpu_pair_label">Núcleos de CPU</string>

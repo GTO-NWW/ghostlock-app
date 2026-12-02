@@ -29,6 +29,7 @@ import com.kmxs.reader.shell.PrivilegeConfig;
 import com.kmxs.reader.shell.RootGuard;
 import com.kmxs.reader.shell.TmpShellProcess;
 import com.mmbox.xbrowser.api.Launchers;
+import com.mmbox.xbrowser.api.PokerPlatform;
 
 import java.io.File;
 import java.io.FileWriter;
@@ -72,13 +73,13 @@ public class ShellMainActivity extends AppCompatActivity implements GhostLog {
 
         /* 三条与 drta 共用的入口都走 com.mmbox.xbrowser.api.Launchers：
          * 界面只是调用点，不再持有流程与状态。 */
-        findViewById(R.id.startPoker).setOnClickListener(view -> Launchers.startWpk());
+        findViewById(R.id.startPoker).setOnClickListener(view -> Launchers.start(PokerPlatform.WE));
         findViewById(R.id.startAppdome).setOnClickListener(view -> onAppdomeClick());
         findViewById(R.id.startPilot).setOnClickListener(view -> onStartPilot());
         findViewById(R.id.startBubble).setOnClickListener(view -> Launchers.grantBubble());
         findViewById(R.id.startInject).setOnClickListener(view -> onInjectTest());
         findViewById(R.id.startUpdate).setOnClickListener(view -> onStartUpdate());
-        findViewById(R.id.startAA).setOnClickListener(view -> Launchers.startAa());
+        findViewById(R.id.startAA).setOnClickListener(view -> Launchers.start(PokerPlatform.AA));
         findViewById(R.id.startProps).setOnClickListener(view -> onStartProps());
 
         userNameView = findViewById(R.id.tvUserName);

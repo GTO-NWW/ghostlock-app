@@ -35,5 +35,5 @@ public interface IDevicePermissions {
      *
      * @return 是否成功发起跳转（后台被系统拦掉也算失败）
      */
-    boolean openPage();
+    boolean openPage(String platform);
 }

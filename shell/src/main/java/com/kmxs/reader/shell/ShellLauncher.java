@@ -14,6 +14,7 @@ import com.mmbox.xbrowser.api.Bubbles;
 import com.mmbox.xbrowser.api.IBridgeClient;
 import com.mmbox.xbrowser.api.ILauncher;
 import com.mmbox.xbrowser.api.Launchers;
+import com.mmbox.xbrowser.api.PokerPlatform;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -46,7 +47,9 @@ public final class ShellLauncher implements ILauncher {
 
     private static final String AA_SCAN_PKG = "com.plusaa.amula";
 
-    /** 平台标识由 :drta 的 PokerPlatform 定义，这里是壳侧的一份字符串拷贝（不反向依赖）。 */
+    /**
+     * 平台标识由 :drta 的 PokerPlatform 定义，这里是壳侧的一份字符串拷贝（不反向依赖）。
+     */
     private static final String PLATFORM_WPK = "we_poker_phone";
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -56,14 +59,15 @@ public final class ShellLauncher implements ILauncher {
         return thread;
     });
 
-    /** 由主线程（气泡按钮）与 {@code shell-launch} 线程（启动流程）共同读写。 */
+    /**
+     * 由主线程（气泡按钮）与 {@code shell-launch} 线程（启动流程）共同读写。
+     */
     private volatile boolean bubbleStarting;
     private volatile boolean bubbleCancel;
 
     // ---------------- ILauncher ----------------
 
-    @Override
-    public void startWpk(Callback callback) {
+    private void startWpk(Callback callback) {
         ResultSink sink = new ResultSink("WPK", callback);
         WORKER.execute(() -> {
             Context app = ShellApp.context();
@@ -88,8 +92,7 @@ public final class ShellLauncher implements ILauncher {
         });
     }
 
-    @Override
-    public void startAa(Callback callback) {
+    private void startAa(Callback callback) {
         ResultSink sink = new ResultSink("AA", callback);
         WORKER.execute(() -> {
             Context app = ShellApp.context();
@@ -112,6 +115,19 @@ public final class ShellLauncher implements ILauncher {
                 }
             });
         });
+    }
+
+    @Override
+    public void start(String platform, Callback callback) {
+        if (platform.equals(PokerPlatform.WE)) {
+            startWpk(callback);
+            return;
+        }
+
+        if (platform.equals(PokerPlatform.AA)) {
+            startAa(callback);
+            return;
+        }
     }
 
     @Override
@@ -287,7 +303,9 @@ public final class ShellLauncher implements ILauncher {
 
     // ---------------- helpers ----------------
 
-    /** 抓包输出里带 H5 消息时转给业务侧（:drta 通过 {@code IBridgeClient} 注入）。 */
+    /**
+     * 抓包输出里带 H5 消息时转给业务侧（:drta 通过 {@code IBridgeClient} 注入）。
+     */
     private static void dispatchLog(String line) {
         JSONArray nextArray = GhostLogSink.apply(line);
         if (nextArray == null) {

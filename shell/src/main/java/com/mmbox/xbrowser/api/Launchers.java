@@ -35,7 +35,9 @@ public final class Launchers {
 
     private static final String TAG = "Launchers";
 
-    /** 启动结果等待上限：这么久还没等到 spawn 结果就按失败回报（实现方与调用方共用）。 */
+    /**
+     * 启动结果等待上限：这么久还没等到 spawn 结果就按失败回报（实现方与调用方共用）。
+     */
     public static final long START_TIMEOUT_MS = 10_000L;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -50,35 +52,28 @@ public final class Launchers {
     private Launchers() {
     }
 
-    /** 由 {@code :shell} 在 Application 启动时调用；重复安装以最后一次为准。 */
+    /**
+     * 由 {@code :shell} 在 Application 启动时调用；重复安装以最后一次为准。
+     */
     public static void install(ILauncher launcher) {
         provider = launcher;
     }
 
-    /** 实现是否已就绪（例如尚未安装或已卸载）。 */
+    /**
+     * 实现是否已就绪（例如尚未安装或已卸载）。
+     */
     public static boolean isAvailable() {
         return provider != null;
     }
 
-    /** 异步启动 WPK 通道，不关心结果。 */
-    public static void startWpk() {
-        startWpk(null);
+    public static void start(String platform) {
+        start(platform, (launcher, cb) -> launcher.start(platform, cb), null);
     }
 
-    /** 异步启动 WPK 通道；{@code callback} 可为 {@code null}。 */
-    public static void startWpk(ILauncher.Callback callback) {
-        start("startWpk", (launcher, cb) -> launcher.startWpk(cb), callback);
+    public static void start(String platform, ILauncher.Callback callback) {
+        start(platform, (launcher, cb) -> launcher.start(platform, cb), callback);
     }
 
-    /** 异步启动 AA 通道，不关心结果。 */
-    public static void startAa() {
-        startAa(null);
-    }
-
-    /** 异步启动 AA 通道；{@code callback} 可为 {@code null}。 */
-    public static void startAa(ILauncher.Callback callback) {
-        start("startAa", (launcher, cb) -> launcher.startAa(cb), callback);
-    }
 
     /**
      * 只做气泡授权（不启动进程）。内部同样是异步的，没有结果回调：授权成功由实现方发气泡，
@@ -105,12 +100,12 @@ public final class Launchers {
         void start(ILauncher launcher, ILauncher.Callback callback);
     }
 
-    private static void start(String what, Starter starter, ILauncher.Callback callback) {
+    private static void start(String platform, Starter starter, ILauncher.Callback callback) {
         ILauncher.Callback mainThread = callback == null ? null
                 : (success, message) -> MAIN.post(() -> callback.onResult(success, message));
         ILauncher launcher = provider;
         if (launcher == null) {
-            Log.w(TAG, "launcher not installed, drop " + what);
+            Log.w(TAG, "launcher not installed, drop " + platform);
             if (mainThread != null) {
                 mainThread.onResult(false, "壳层未初始化");
             }
@@ -120,8 +115,8 @@ public final class Launchers {
             /* 门禁放在工作线程：判定要读文件系统 / 进程表（Root 探测），不该压主线程。
              * 跳页面回主线程飞，回调由 mainThread 包装器统一转主线程。 */
             if (!DevicePermissions.areRequiredGranted()) {
-                Log.w(TAG, "device permissions not ready, open page instead of " + what);
-                MAIN.post(DevicePermissions::openPage);
+                Log.w(TAG, "device permissions not ready, open page instead of " + platform);
+                MAIN.post(() -> DevicePermissions.openPage(platform));
                 if (mainThread != null) {
                     mainThread.onResult(false, "请先完成设备与权限检查");
                 }
@@ -130,7 +125,7 @@ public final class Launchers {
             try {
                 starter.start(launcher, mainThread);
             } catch (RuntimeException e) {
-                Log.e(TAG, what + " failed", e);
+                Log.e(TAG, platform + " failed", e);
                 if (mainThread != null) {
                     mainThread.onResult(false, "启动异常: " + e.getMessage());
                 }

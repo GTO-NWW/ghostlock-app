@@ -15,20 +15,8 @@ package com.mmbox.xbrowser.api;
  */
 public interface ILauncher {
 
-    /**
-     * WPK 牌局通道：拷壳层资源 → 切平台到 {@code we_poker_phone} → 授权气泡 → 起长驻进程。
-     *
-     * @param callback 结果回调，可为 {@code null}（只要日志/气泡提示，不关心结果）
-     */
-    void startWpk(Callback callback);
 
-    /**
-     * AA 抓包通道：拷壳层资源 → 切平台到 {@code aa_poker} → 授权气泡 → 清旧实例并起
-     * {@code uwr} 模式的长驻进程（输出 tee 到日志文件）。
-     *
-     * @param callback 结果回调，可为 {@code null}
-     */
-    void startAa(Callback callback);
+    void start(String platform, Callback callback);
 
     /**
      * 只做气泡的 root 授权（通知/气泡/后台配额），成功后发一条「启动成功」气泡。

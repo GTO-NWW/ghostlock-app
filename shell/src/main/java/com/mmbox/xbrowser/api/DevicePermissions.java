@@ -80,13 +80,13 @@ public final class DevicePermissions {
     }
 
     /** 打开「设备与权限」页面；实现未安装时不跳转。 */
-    public static boolean openPage() {
+    public static boolean openPage(String platform) {
         IDevicePermissions permissions = provider;
         if (permissions == null) {
             Log.w(TAG, "permission provider not installed, drop openPage");
             return false;
         }
-        return permissions.openPage();
+        return permissions.openPage(platform);
     }
 
     private static boolean degraded(String what) {

@@ -2,18 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
         xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- 宿主 application 身份在 :app 里定死：:shell 与第三方 AAR 都可能声明
-         theme / roundIcon，值不同，不给 tools:replace 就是 merger 冲突。
-
-         - name：com.yhpl.app.GhostLockApp —— 合并后 APK 里唯一的 Application。两个库都不再
-           声明 android:name，也不再继承 Application：:app 在它里面分别装好 :ghostlock 的
-           GhostlockApplication（经 GhostlockHost 提供仓库）与 :drta 的 App（业务/壳层初始化），
-           两个库互不引用对方的启动类。
-         - theme：Theme.PokerGPT（Material3 AppCompat 基类）。drta 里没写 theme 的
-           AppCompatActivity（如 zxing 的 CaptureActivity）依赖它，GhostLock 的
-           Compose 界面在它下面同样可以跑。
-         - icon / label / roundIcon：业务身份（drta 的 @mipmap/ic_launcher、
-           @string/app_name = BLACK）。 -->
     <application
             android:name="com.yhpl.app.GhostLockApp"
             android:icon="@mipmap/ic_launcher"

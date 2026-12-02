@@ -6,6 +6,8 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.DocumentsContract
 import android.view.WindowInsetsController
 import android.view.WindowManager
@@ -23,6 +25,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ghostlock.app.GhostlockHost
 import com.ghostlock.app.R
+import com.ghostlock.app.manager.OwnRootGrant
+import com.ghostlock.app.manager.RootGrantService
 
 class GhostlockMainActivity : ComponentActivity() {
     private val viewModel by viewModels<GhostlockViewModel> {
@@ -113,11 +117,7 @@ class GhostlockMainActivity : ComponentActivity() {
                     ?.setPrimaryClip(ClipData.newPlainText("ghostlock-log", effect.text))
             }
 
-            /* A run may have happened after the management surface was opened;
-             * that process is still holding the pre-load bridge answer, so drop
-             * it and let the next open start clean. */
-            GhostlockEffect.ResetManagerProcess -> getSystemService(ActivityManager::class.java)
-                ?.killBackgroundProcesses(packageName)
+            GhostlockEffect.RootGranted -> onRootGranted()
 
             is GhostlockEffect.KeepScreenAwake -> if (effect.enabled) {
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -132,6 +132,36 @@ class GhostlockMainActivity : ComponentActivity() {
             GhostlockEffect.OpenManager -> startActivity(Intent(this, ManagerActivity::class.java))
 
         }
+    }
+
+    /**
+     * A run loaded the module: the app holds root for this boot.
+     *
+     * 1. the log sheet closes ([GhostlockViewModel.onRootGranted]) — a success needs no
+     *    further reading, and the verdict still arrives as a toast;
+     * 2. the user is told ([R.string.root_granted]);
+     * 3./4. the app's own superuser entry is queued — granted, root mode **custom** with
+     *    the template skeleton's parameters ([OwnRootGrant]) — so `su` from this app gets
+     *    the requested identity and the management surface shows it as configured.
+     *
+     * The kernel write cannot happen here: this process existed before the module was
+     * loaded, and the `[ksu_driver]` descriptor is only handed out at process creation
+     * (`docs/development/manager-module.md` §4c). The marker is therefore written by this
+     * process, and the `:manager` process applies it — after being dropped here, because it
+     * may itself be a pre-load one (the surface can be opened before a run).
+     */
+    private fun onRootGranted() {
+        viewModel.onRootGranted()
+        Toast.makeText(this, R.string.root_granted, Toast.LENGTH_SHORT).show()
+        OwnRootGrant.markPending(filesDir, packageName)
+        /* killBackgroundProcesses returns before the process is gone; delivering the service
+         * into the dying process would write nothing, hence the short settle delay. A lost
+         * race is not fatal — the marker survives and ManagerActivity retries. */
+        getSystemService(ActivityManager::class.java)?.killBackgroundProcesses(packageName)
+        Handler(Looper.getMainLooper()).postDelayed(
+            { RootGrantService.start(this) },
+            ManagerProcessSettleMs,
+        )
     }
 
     private fun shareOffsets(uri: Uri) {
@@ -164,6 +194,9 @@ class GhostlockMainActivity : ComponentActivity() {
 
     private companion object {
         const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
+
+        /** Time for `killBackgroundProcesses` to actually reap the old `:manager` process. */
+        const val ManagerProcessSettleMs = 500L
     }
 }
 

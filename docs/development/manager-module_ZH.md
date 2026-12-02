@@ -104,8 +104,9 @@ ksud late-load --kmi <kmi> --package-name <appId>          # 用户态阶段 + �
 
 事实比缓存更强一层：`[ksu_driver]` 描述符是**进程创建时**由内核发下来的，所以
 **任何在装载前创建的进程永远读不到 KernelSU**。因此管理面跑在自己的进程里
-（`ManagerActivity`，`android:process=":manager"`）：打开界面时才创建；`EntranceActivity` 在每次攻击成功后
-用 `ActivityManager.killBackgroundProcesses` 把它丢掉，避免「装载前瞥过一眼」留下陈旧进程。
+（`ManagerActivity`，`android:process=":manager"`）：打开界面时才创建；攻击成功的收尾
+（`GhostlockMainActivity` 的 `GhostlockEffect.RootGranted`）用
+`ActivityManager.killBackgroundProcesses` 把它丢掉，避免「装载前瞥过一眼」留下陈旧进程（见 §4e）。
 （`ksud late-load` 自己那句 `am force-stop` 在前台 activity 的情况下并不会真正换进程，实测 `Start proc`
 时间戳可以证明。）
 
@@ -157,6 +158,50 @@ sequenceDiagram
   （`FLAG_ACTIVITY_NEW_TASK`），返回是否真的发起了跳转；`:drta` 不等结果，退回页面时 `onResume`
   重新 `check()`。未注入或抛异常都返回 false，页面弹提示而不是静默/崩溃。这是宿主侧唯一知道
   `GhostlockMainActivity` 的地方——`:drta` 既不依赖 `:ghostlock`，也不自己拼类名字符串。
+
+## 4e. 攻击成功之后：给本应用自己的授权
+
+装载了模块的那一轮之后，本应用就是管理器（§4b），所以管理面里第一条应该看到的就是自己、已授权、
+而且 profile 真的有内容。因此成功路径顺手把本应用的超级用户条目写上：`allowSu`、root 模式为**自定义**
+（不是模板）、参数照搬模板 skeleton，同时日志面板收起。`rootTemplate` 故意留 `null`：内核只存这个
+名字、从不去解析，写成模板只会「看起来配了、其实没生效」。
+
+```mermaid
+sequenceDiagram
+    participant V as GhostlockViewModel（主进程）
+    participant A as GhostlockMainActivity
+    participant F as filesDir/root-grant-pending
+    participant S as RootGrantService（:manager）
+    participant K as 内核（setAppProfile / profile 按进程缓存）
+    V->>A: RootGranted（运行退出码 0）
+    A->>A: 关日志面板 + Toast
+    A->>F: markPending（写文件，不用 SharedPreferences）
+    A->>S: killBackgroundProcesses，稍后（500 ms）启动服务
+    S->>K: setAppProfile（本应用条目）
+    K-->>S: true → 清掉标记
+    Note over S,K: 写失败（kill 竞态、落在装载前进程）时保留标记，<br/>打开管理面时由 ManagerActivity 补写
+```
+
+| 模板 skeleton（`TemplatesScreen.skeleton()`） | `Natives.Profile` |
+| -------------------------------------------- | ----------------- |
+| `namespace: INHERITED` | `namespace = Natives.Namespace.INHERITED` |
+| `uid`/`gid` = `ROOT_UID`/`ROOT_GID` | `uid = 0`, `gid = 0` |
+| `groups: ["SYSTEM"]` | `groups = [1000]`（经 `Groups`） |
+| 8 个 `CAP_*` 名字 | 位 `1,2,13,17,19,20,21,23`（经 `Capabilities`） |
+| `context: "u:r:ksu:s0"` | 同 |
+| `flags: ["NO_NEW_PRIVS"]` | `AppProfileRules.FLAG_NO_NEW_PRIVS` |
+| `rules: []` | 不动（不调 `set-sepolicy`） |
+
+两条约束决定了控制流：
+
+- **写的人必须是装载之后创建的进程**：主进程跑的就是攻击，它早于装载存在，调不到 `Natives`（§4c），
+  所以写入放在 `:manager`（`RootGrantService`，外加 `ManagerActivity` 的补写）；
+- **跨进程交接用文件**（`<filesDir>/root-grant-pending`），不用 `SharedPreferences`（多进程不可靠）。
+  文件在 = 欠一次写入；只有 `setAppProfile` 返回 true 才清标记，所以竞争输掉也不会丢，下一个 `:manager`
+  进程会重试。
+
+每轮成功都会重新打标记，即这套值**每次覆盖写**——在 app profile 界面手改过的配置，下一轮成功就被刷回。
+`nonRootUseDefault` 与 `umountModules` 保持桥接默认值。
 
 ## 5. 不能破的契约
 

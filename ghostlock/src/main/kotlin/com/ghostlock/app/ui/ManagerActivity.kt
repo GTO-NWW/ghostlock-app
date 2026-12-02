@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import com.ghostlock.app.manager.OwnRootGrant
 import com.ghostlock.manager.ManagerRepository
 import com.ghostlock.manager.ManagerStrings
 import com.ghostlock.manager.SuEntry
@@ -84,10 +86,20 @@ private val routeSaver = listSaver<Route, String>(
 
 @Composable
 private fun ManagerRoute(onFinish: () -> Unit) {
+    val context = LocalContext.current
+    /* An own grant left pending by a run is written here as well: the success path starts
+     * RootGrantService in this process, but the kill it needs is asynchronous, so the write
+     * may have been lost. Applying it before the list is composed keeps the superuser screen
+     * from showing the pre-grant state. No-op when nothing is pending. */
+    var grantsSettled by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        OwnRootGrant.applyIfPending(context.applicationContext)
+        grantsSettled = true
+    }
     MiuixTheme(
         colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(),
     ) {
-        val context = LocalContext.current
+        if (!grantsSettled) return@MiuixTheme
         val repository = remember(context) { ManagerRepository(context) }
         val strings = ManagerStrings.forLanguage(
             LocalConfiguration.current.locales[0]?.language ?: "en",

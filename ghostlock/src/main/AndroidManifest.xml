@@ -10,11 +10,13 @@
         <package android:name="moe.shizuku.privileged.api" />
     </queries>
     <!-- No android:name: the merged APK's Application is :app's com.yhpl.app.GhostLockApp,
-         which installs this library's GhostlockApplication runtime in onCreate. -->
+         which installs this library's GhostlockApplication runtime in onCreate.
+         No android:icon / android:roundIcon either: the launcher icon belongs to the host
+         (:app ships the PNGs), and declaring them here pointed at @mipmap resources this
+         module does not have, which broke every library-only build task (unit tests, lint)
+         with "resource mipmap/ic_launcher not found". -->
     <application
-            android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher"
             android:supportsRtl="true"
             android:theme="@style/Theme.GhostLock">
         <provider
@@ -27,6 +29,14 @@
         <service
                 android:name=".shizuku.GhostlockUserService"
                 android:exported="false"
+                tools:ignore="Instantiatable" />
+        <!-- Writes the app's own superuser entry after a run. It must live in the same
+             process as the management surface: only a process created after the module was
+             loaded is handed the KernelSU descriptor (manager-module.md §4c). -->
+        <service
+                android:name=".manager.RootGrantService"
+                android:exported="false"
+                android:process=":manager"
                 tools:ignore="Instantiatable" />
 
         <activity
