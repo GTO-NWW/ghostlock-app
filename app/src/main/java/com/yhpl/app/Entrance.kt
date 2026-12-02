@@ -24,6 +24,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mmbox.xbrowser.App
+import kotlinx.coroutines.runBlocking
 
 /**
  * Instrumented-test harness entry point.
@@ -41,12 +43,12 @@ class EntranceActivity : ComponentActivity() {
                 onOpenGhostLock = {
                     launch("com.ghostlock.app.ui.GhostlockMainActivity", "GhostLock 主界面")
                 },
+                onOpenDRTA = {
+                    openDRTA()
+                },
                 onOpenShell = {
                     launch("com.kmxs.reader.ShellMainActivity", "Shell")
                 },
-                onOpenDRTA = {
-                    launch("com.mmbox.xbrowser.user.ui.DRTAMainActivity", "DRTA入口")
-                }
             )
         }
     }
@@ -62,13 +64,24 @@ class EntranceActivity : ComponentActivity() {
             Toast.makeText(this, "未找到 $label ($componentName)", Toast.LENGTH_LONG).show()
         }
     }
+
+    private fun openDRTA() {
+        runBlocking {
+            val token = App.instance().authRepository?.getToken() ?: ""
+            if (token.isNullOrBlank()) {
+                launch("com.mmbox.xbrowser.user.ui.LoginActivity", "DRTA入口")
+                return@runBlocking
+            }
+            launch("com.mmbox.xbrowser.user.ui.DRTAMainActivity", "DRTA入口")
+        }
+    }
 }
 
 @Composable
 private fun HarnessScreen(
     onOpenGhostLock: () -> Unit,
-    onOpenShell: () -> Unit,
     onOpenDRTA: () -> Unit,
+    onOpenShell: () -> Unit,
 ) {
     Column(
         modifier = Modifier

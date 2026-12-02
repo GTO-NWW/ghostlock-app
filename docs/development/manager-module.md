@@ -140,13 +140,16 @@ draws its back arrow from `res/drawable/manager_arrow_back.xml` rather than an
 icon font or a host resource — the module must stay compilable and themed on its
 own (license boundary, `MaterialTheme` only, no Miuix).
 
-## 4d. Root probe for the business module (`RootStatus`)
+## 4d. Root probe and grant entry for the business module
 
 `:drta`'s「设备与权限」page needs one boolean — "is this device rooted" — but `:drta`
 must not depend on `:ghostlock`. The answer is GhostLock's own state: root exists only
 after a run loaded the module, and it is gone after a reboot. The bridge is therefore a
 **live query** of the marker from §4c — `KsuBootMarker` in this module is the single
-reader of `<filesDir>/ksu-module-boot` — not a captured snapshot:
+reader of `<filesDir>/ksu-module-boot` — not a captured snapshot. The「设备环境」step is
+not a system permission either: a boolean alone cannot take the user anywhere, so the
+same bridge carries a second injection point (`installRootSetup` → `GhostlockMainActivity`),
+the surface where the module actually gets loaded:
 
 ```mermaid
 sequenceDiagram
@@ -154,14 +157,19 @@ sequenceDiagram
     participant D as DeviceEnvChecker (:drta)
     participant A as GhostLockApp (:app)
     participant R as RootStatus (:ghostlock)
+    participant G as GhostlockMainActivity (:ghostlock)
     participant M as KsuBootMarker (manager)
     participant F as filesDir/ksu-module-boot
     A->>D: installRootProbe { RootStatus.isRooted(this) } (Application.onCreate, once)
+    A->>D: installRootSetup { startActivity(GhostlockMainActivity) } (same place, once)
     P->>D: check() (on start, on resume, on「重新检测」)
     D->>R: probe.isRooted()
     R->>M: loadedThisBoot(context)
     M->>F: read marker (2 small files: marker + boot_id)
     R-->>D: true once a run loaded the module this boot
+    P->>D: openRootSetup() (「去授权」while not ready)
+    D->>G: setup.open() → explicit Intent (NEW_TASK)
+    Note over P,G: back after a run loaded the module — onResume re-checks
 ```
 
 - The probe is installed **once** and re-evaluated on every `check()`; `:drta` re-asks
@@ -175,6 +183,12 @@ sequenceDiagram
   `which su` heuristic; that heuristic only runs when nothing was installed (single-module
   debugging, host-JVM tests) or when the probe throws.
 - Callers must re-ask, never cache: `:drta` reads it on `Dispatchers.IO`.
+- `installRootSetup` fills `DeviceEnvChecker.RootSetup`: the host starts the activity from
+  its Application (`FLAG_ACTIVITY_NEW_TASK`) and returns whether the launch happened;
+  `:drta` awaits no result and re-`check()`s on resume. Not installed or throwing is
+  reported as `false`, and the page shows a toast instead of doing nothing or crashing.
+  This is the only place that knows `GhostlockMainActivity` — `:drta` neither depends on
+  `:ghostlock` nor spells out its class name.
 
 ## 5. Contracts that must not break
 
@@ -206,7 +220,9 @@ sequenceDiagram
    `ksud late-load --package-name`); the management surface assumes the kernel
    already treats this app as the manager (`Natives.isManager`).
 6. `com.ghostlock.app.RootStatus.isRooted()` stays the single root answer for hosts
-   (§4d); the probe contract it fills is `:drta`'s `DeviceEnvChecker.RootProbe`.
+   (§4d); the probe contract it fills is `:drta`'s `DeviceEnvChecker.RootProbe`. The
+   「去授权」entry of the same page fills `DeviceEnvChecker.RootSetup`, wired in `:app`
+   (`installRootSetup` → `GhostlockMainActivity`).
 
 ## 6. Build
 

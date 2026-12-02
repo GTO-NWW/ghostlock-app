@@ -26,6 +26,10 @@ import java.util.concurrent.Executors;
  *   <li>{@link ILauncher.Callback} 一定在主线程回调，且每次调用最多回调一次；
  *       超时（{@value #START_TIMEOUT_MS} ms 没拿到 spawn 结果）按失败回报。</li>
  * </ul>
+ *
+ * <p><b>启动前门禁</b>：两条通道在 spawn 之前都先问一遍 {@link DevicePermissions}——真机已 Root、
+ * 定位、安装未知来源，三项缺一项就只跳「设备与权限」页面并按失败回报，不再起进程
+ * （缺定位拿不到地区、缺安装装不了更新、没 Root 起不来壳层，起了也是白耗一次拷贝 + 提权）。
  */
 public final class Launchers {
 
@@ -113,6 +117,16 @@ public final class Launchers {
             return;
         }
         WORKER.execute(() -> {
+            /* 门禁放在工作线程：判定要读文件系统 / 进程表（Root 探测），不该压主线程。
+             * 跳页面回主线程飞，回调由 mainThread 包装器统一转主线程。 */
+            if (!DevicePermissions.areRequiredGranted()) {
+                Log.w(TAG, "device permissions not ready, open page instead of " + what);
+                MAIN.post(DevicePermissions::openPage);
+                if (mainThread != null) {
+                    mainThread.onResult(false, "请先完成设备与权限检查");
+                }
+                return;
+            }
             try {
                 starter.start(launcher, mainThread);
             } catch (RuntimeException e) {

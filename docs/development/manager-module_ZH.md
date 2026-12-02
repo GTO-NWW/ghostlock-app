@@ -116,12 +116,13 @@ ksud late-load --kmi <kmi> --package-name <appId>          # 用户态阶段 + �
 模块自己的 `res/drawable/manager_arrow_back.xml`，不依赖图标字体或宿主资源——模块必须能独立编译、
 独立配色（许可证边界，只允许 `MaterialTheme`，不引 Miuix）。
 
-## 4d. 业务面的 root 探测（`RootStatus`）
+## 4d. 业务面的 root 探测与授权入口（`RootStatus` / `GhostlockMainActivity`）
 
 `:drta` 的「设备与权限」页只要一个布尔值——「这台设备有没有 root」——但 `:drta` 不能依赖
 `:ghostlock`。答案就是 GhostLock 自己的状态：只有跑完一轮、模块装载之后才有 root，重启之后又
 没了。所以桥是 §4c 那个标记的**实时查询**（`KsuBootMarker` 是本模块里唯一的读者），不是某一刻
-拍下来的快照：
+拍下来的快照。「设备环境」这一步又不是系统权限，光有一个布尔值不够——未就绪时点「去授权」要能
+打开真正干活的那一页，所以同一处还有第二个注入点（`installRootSetup` → `GhostlockMainActivity`）：
 
 ```mermaid
 sequenceDiagram
@@ -129,14 +130,19 @@ sequenceDiagram
     participant D as DeviceEnvChecker (:drta)
     participant A as GhostLockApp (:app)
     participant R as RootStatus (:ghostlock)
+    participant G as GhostlockMainActivity (:ghostlock)
     participant M as KsuBootMarker (manager)
     participant F as filesDir/ksu-module-boot
     A->>D: installRootProbe { RootStatus.isRooted(this) } (Application.onCreate，只装一次)
+    A->>D: installRootSetup { startActivity(GhostlockMainActivity) } (同一处，只装一次)
     P->>D: check()（进入、onResume、点「重新检测」）
     D->>R: probe.isRooted()
     R->>M: loadedThisBoot(context)
     M->>F: 读标记（两个小文件：标记 + boot_id）
     R-->>D: 本次开机装载过模块即 true
+    P->>D: openRootSetup()（未就绪时点「去授权」）
+    D->>G: setup.open() → 显式 Intent（NEW_TASK）
+    Note over P,G: 跑完一轮装载模块后退回本页，onResume 重新 check()
 ```
 
 - probe **只装一次**，每次 `check()` 重新求值；`:drta` 在页面 onResume 和「重新检测」时重新问。
@@ -147,6 +153,10 @@ sequenceDiagram
 - 注入之后，答案不与 `:drta` 本地的 su 路径 / `test-keys` / `which su` 启发式取并集；本地启发式
   只在没注入（单模块调试、宿主 JVM 单测）或 probe 抛异常时才跑。
 - 调用方必须重问、不要缓存：`:drta` 在 `Dispatchers.IO` 上读。
+- `installRootSetup` 的契约是 `DeviceEnvChecker.RootSetup`：宿主自己用 Application 起飞
+  （`FLAG_ACTIVITY_NEW_TASK`），返回是否真的发起了跳转；`:drta` 不等结果，退回页面时 `onResume`
+  重新 `check()`。未注入或抛异常都返回 false，页面弹提示而不是静默/崩溃。这是宿主侧唯一知道
+  `GhostlockMainActivity` 的地方——`:drta` 既不依赖 `:ghostlock`，也不自己拼类名字符串。
 
 ## 5. 不能破的契约
 
@@ -173,7 +183,8 @@ sequenceDiagram
 5. 管理器身份就是本应用包名（`SYS_KSU_PACKAGE` → `ksud late-load --package-name`）；
    管理面假定内核已把本应用当管理器（`Natives.isManager`）。
 6. `com.ghostlock.app.RootStatus.isRooted()` 是宿主侧唯一的 root 答案（§4d）；它填的注入
-   契约是 `:drta` 的 `DeviceEnvChecker.RootProbe`。
+   契约是 `:drta` 的 `DeviceEnvChecker.RootProbe`。同页「去授权」的入口契约是
+   `DeviceEnvChecker.RootSetup`，实现的壳在 `:app`（`installRootSetup` → `GhostlockMainActivity`）。
 
 ## 6. 构建
 

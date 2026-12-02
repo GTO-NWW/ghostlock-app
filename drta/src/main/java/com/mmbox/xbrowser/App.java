@@ -13,12 +13,14 @@ import com.kmxs.reader.api.ShellInit;
 import com.kmxs.reader.log.GhostLogDispatcher;
 import com.kmxs.reader.log.GhostLogFile;
 import com.mixpanel.android.mpmetrics.MixpanelAPI;
+import com.mmbox.xbrowser.api.DevicePermissions;
 import com.mmbox.xbrowser.bridge.BrideClient;
 import com.mmbox.xbrowser.sensor.SensorCollectionManager;
 import com.mmbox.xbrowser.user.data.local.AppLanguageStore;
 import com.mmbox.xbrowser.user.data.local.TokenManager;
 import com.mmbox.xbrowser.user.data.repository.AuthRepository;
 import com.mmbox.xbrowser.user.data.repository.ConsumerRepository;
+import com.mmbox.xbrowser.user.permission.DevicePermissionGate;
 import com.mmbox.xbrowser.util.DeviceUtil;
 import com.tencent.bugly.crashreport.CrashReport;
 
@@ -80,6 +82,9 @@ public final class App {
 
     private void startup() {
         ShellInit.setContext(application);
+        /* 「设备与权限」三项必需条件的实现在这里装：:shell 的启动入口（Launchers）启动前
+         * 要过一遍门禁，它只认 api 包的 DevicePermissions，不认本模块的页面与检测类。 */
+        DevicePermissions.install(DevicePermissionGate.INSTANCE);
         AppLanguageStore.applySavedLanguage(application);
         String processName = getProcessName(application);
         appLog = new GhostLogDispatcher();

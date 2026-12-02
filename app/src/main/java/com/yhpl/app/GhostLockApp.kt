@@ -1,10 +1,12 @@
 package com.yhpl.app
 
 import android.app.Application
+import android.content.Intent
 import com.ghostlock.app.GhostlockApplication
 import com.ghostlock.app.GhostlockHost
 import com.ghostlock.app.RootStatus
 import com.ghostlock.app.domain.repository.GhostlockRepository
+import com.ghostlock.app.ui.GhostlockMainActivity
 import com.mmbox.xbrowser.App
 import com.mmbox.xbrowser.util.DeviceEnvChecker
 
@@ -22,12 +24,17 @@ import com.mmbox.xbrowser.util.DeviceEnvChecker
  * extends `GhostlockApplication`, and `:ghostlock` no longer casts `application` to a type
  * of its own. The manifest names this class; see app/src/main/AndroidManifest.xml.
  *
- * It is also where the one cross-library **call** is wired: `:drta`'s device environment
- * check needs a root answer from `:ghostlock` (KernelSU), and neither library may depend on
- * the other, so `:drta` exposes an injectable probe ([DeviceEnvChecker.installRootProbe]) and
- * this Application installs `:ghostlock`'s [RootStatus] into it. The probe is a live query,
- * not a captured boolean: root appears when a run loads the module and disappears after a
- * reboot, and `:drta` re-asks on every check (page resume / re-check action).
+ * It is also where the two cross-library **calls** are wired: `:drta`'s device environment
+ * step needs both a root answer from `:ghostlock` (KernelSU) and a way to reach GhostLock's
+ * run/load surface, and neither library may depend on the other. `:drta` therefore exposes
+ * two injectable bridges and this Application installs `:ghostlock` into them:
+ *
+ * - [DeviceEnvChecker.installRootProbe] → [RootStatus.isRooted]. A live query, not a
+ *   captured boolean: root appears when a run loads the module and disappears after a
+ *   reboot, so `:drta` re-asks on every check (page resume / re-check action).
+ * - [DeviceEnvChecker.installRootSetup] → [GhostlockMainActivity]. The「去授权」action of the
+ *   same step: the step is not a system permission, tapping it opens the surface where the
+ *   module actually gets loaded. No result is awaited — the page re-checks on resume.
  */
 class GhostLockApp : Application(), GhostlockHost {
 
@@ -47,6 +54,18 @@ class GhostLockApp : Application(), GhostlockHost {
          * boot id): installed before the business start-up, and it stays valid when the
          * state changes later in this process — no re-installation needed. */
         DeviceEnvChecker.installRootProbe { RootStatus.isRooted(this) }
+        /* The「去授权」action of the same step. Started from the Application (the bridge owns
+         * no Activity), so NEW_TASK is required; the GhostLock surface is exported and lives
+         * in the same APK, so an explicit Intent always resolves. A missing class is reported
+         * as `false` and `:drta` shows a toast instead of failing silently. */
+        DeviceEnvChecker.installRootSetup {
+            runCatching {
+                startActivity(
+                    Intent(this, GhostlockMainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }.isSuccess
+        }
         /* `:drta` goes after `:ghostlock`: its start-up publishes the auth/bridge singletons
          * the rest of the app (and the manager surface) reads. */
         App.initialize(this)

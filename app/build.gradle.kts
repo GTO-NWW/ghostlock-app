@@ -19,11 +19,18 @@ val appVersionCode = rootProject.extra["ghostlockVersionCode"] as Int
 
 val appName = "GhostLock"
 
-/* L1 identity: neutral by default (nothing was ever released under the development
- * name), overridable per build with -PappId=. */
-val appId = (findProperty("appId") as String?)?.takeIf(String::isNotBlank) ?: "com.sys.service"
+/* L1 identity: the released applicationId is com.kmxs.reader (the business package the
+ * merged APK ships as), overridable per build with -PappId=. */
+val appId = (findProperty("appId") as String?)?.takeIf(String::isNotBlank) ?: "com.kmxs.reader"
 
 android {
+    /* The namespace is NOT the applicationId on purpose. applicationId = com.kmxs.reader is
+     * shared with the merged APK's business code, but a namespace must stay unique per
+     * module: :shell already declares com.kmxs.reader, and the manifest merger fails with
+     * "Namespace 'com.kmxs.reader' is used in multiple modules and/or libraries" (and both
+     * modules would emit the same com/kmxs/reader/R.class). Keeping the host's own code in
+     * com.yhpl.app keeps the two class paths apart while the APK installs as
+     * com.kmxs.reader. */
     namespace = "com.yhpl.app"
     compileSdk {
         version = release(rootProject.extra["ghostlockCompileSdk"] as Int) {
