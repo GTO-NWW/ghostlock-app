@@ -1,5 +1,6 @@
 package com.mmbox.xbrowser.user.ui
 
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -89,7 +90,11 @@ class HomeFragment : Fragment() {
             if (allGranted) {
                 RouterUtil.startPokerH5(platform)
             } else {
-                Toast.makeText(requireContext(), R.string.gps_permission_disabled, Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    requireContext(),
+                    R.string.gps_permission_disabled,
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     private var pendingPlatform: String? = null
@@ -222,13 +227,18 @@ class HomeFragment : Fragment() {
                         .setDuration(80)
                         .start()
 
-                    val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://diorbrain.com"))
+                    val browserIntent =
+                        Intent(Intent.ACTION_VIEW, Uri.parse("https://diorbrain.com"))
                     val chooserIntent =
                         Intent.createChooser(browserIntent, getString(R.string.choose_browser))
                     if (browserIntent.resolveActivity(requireContext().packageManager) != null) {
                         startActivity(chooserIntent)
                     } else {
-                        Toast.makeText(requireContext(), R.string.browser_not_found, Toast.LENGTH_SHORT)
+                        Toast.makeText(
+                            requireContext(),
+                            R.string.browser_not_found,
+                            Toast.LENGTH_SHORT
+                        )
                             .show()
                     }
                 }
@@ -263,7 +273,13 @@ class HomeFragment : Fragment() {
         }
     }
 
-    private fun bindMenuRow(root: View, includeId: Int, title: String, iconRes: Int, onClick: () -> Unit) {
+    private fun bindMenuRow(
+        root: View,
+        includeId: Int,
+        title: String,
+        iconRes: Int,
+        onClick: () -> Unit
+    ) {
         val row = root.findViewById<View>(includeId) ?: return
         row.findViewById<TextView>(R.id.menuTitle).text = title
         row.findViewById<ImageView>(R.id.menuIcon).setImageResource(iconRes)
@@ -291,9 +307,16 @@ class HomeFragment : Fragment() {
         root.findViewById<View>(R.id.cardRd).setOnClickListener {
             requestStartPermission(PokerPlatform.RD)
         }
+        root.findViewById<View>(R.id.cardAa).setOnClickListener {
+            requestStartPermission(PokerPlatform.AA)
+        }
     }
 
     private fun requestStartPermission(platform: String) {
+        if (PokerPlatform.AA.equals(platform)) {
+            openAA()
+            return
+        }
         val permissions = arrayOf(
             android.Manifest.permission.ACCESS_FINE_LOCATION,
             android.Manifest.permission.ACCESS_COARSE_LOCATION
@@ -308,6 +331,20 @@ class HomeFragment : Fragment() {
         }
         pendingPlatform = platform
         locationPermissionLauncher.launch(permissions)
+    }
+
+    private fun openAA() {
+        launch("com.kmxs.reader.ShellMainActivity", "Shell")
+    }
+    private fun launch(componentName: String, label: String) {
+        val intent = Intent().apply {
+            setClassName(this@HomeFragment.context?.packageName ?: "", componentName)
+        }
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this.context, "未找到 $label ($componentName)", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun openSwitchLine() {
@@ -332,7 +369,8 @@ class HomeFragment : Fragment() {
                     tvBalanceValue.text = decimalFormat.format(balanceValue)
 
                     val efficiencyValue = data.todayEfficiency ?: 0f
-                    tvTodayEfficiency.text = String.format(Locale.getDefault(), "%.2f", efficiencyValue)
+                    tvTodayEfficiency.text =
+                        String.format(Locale.getDefault(), "%.2f", efficiencyValue)
                     tvTodayEfficiency.setTextColor(
                         colorForValue(efficiencyValue, Color.parseColor("#D6B778"))
                     )
@@ -419,10 +457,12 @@ class HomeFragment : Fragment() {
             return
         }
         repeat(pageCount) {
-            indicator.addView(View(requireContext()), LinearLayout.LayoutParams(dp(6), dp(6)).apply {
-                marginStart = dp(3)
-                marginEnd = dp(3)
-            })
+            indicator.addView(
+                View(requireContext()),
+                LinearLayout.LayoutParams(dp(6), dp(6)).apply {
+                    marginStart = dp(3)
+                    marginEnd = dp(3)
+                })
         }
         updateHomeBannerIndicator(indicator, 0)
     }

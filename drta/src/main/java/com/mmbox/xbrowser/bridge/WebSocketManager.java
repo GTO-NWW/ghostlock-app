@@ -15,11 +15,10 @@ import androidx.annotation.NonNull;
 
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
+import com.kmxs.reader.bubble.BubbleNotifier;
+import com.kmxs.reader.log.GhostLog;
 import com.mmbox.xbrowser.App;
-import com.mmbox.xbrowser.BaiduLocationManager;
 import com.mmbox.xbrowser.BuildConfig;
-import com.mmbox.xbrowser.GeckoViewManager;
-import com.mmbox.xbrowser.GlobalConfig;
 import com.mmbox.xbrowser.user.data.local.PilotApiBaseUrlStore;
 
 import java.util.ArrayList;
@@ -69,12 +68,15 @@ public class WebSocketManager extends HandlerThread {
     private Handler workerHandler; // 运行在 HandlerThread 上的 Handler
     private boolean isManualClose = false;
     private int mSocketState = WebSocketState.IDEL;
-    /** 未连接时缓存的帧（仅保留最近 {@link #PENDING_FRAME_TTL_MS}） */
+    /**
+     * 未连接时缓存的帧（仅保留最近 {@link #PENDING_FRAME_TTL_MS}）
+     */
     private final ArrayList<PendingFrame> pendingFrames = new ArrayList<>();
 
     private PreLoginHandler preLoginHandler;
     private ActionHandler actionHandler;
     private final Reporter reporter = new Reporter();
+    private final GhostLog appLog;
 
     private static final class PendingFrame {
         final long timeMs;
@@ -87,8 +89,9 @@ public class WebSocketManager extends HandlerThread {
     }
 
     public WebSocketManager() {
-        super("WebSocketWorker"); // 给线程起个名字
+        super("WebSocketWorker");
         this.client = App.instance().getAuthRepository().getWebSocketClient();
+        this.appLog = App.instance().getAppLog();
     }
 
     public void preLogin(int userId, String userJson) {
@@ -166,7 +169,8 @@ public class WebSocketManager extends HandlerThread {
                         if (mSocketState != WebSocketState.IDEL) {
                             return;
                         }
-                        GeckoViewManager.instance().showMessage(App.instance().application().getString(com.mmbox.xbrowser.R.string.ai_preparing_connection), 5);
+                        appLog.message("pilot", "准备链接");
+//                        GeckoViewManager.instance().showMessage(App.instance().getString(com.mmbox.xbrowser.R.string.ai_preparing_connection), 5);
                         mSocketState = WebSocketState.AUTH;
                         Bundle bundle = msg.getData();
                         uid = bundle.getInt("uid");
@@ -174,7 +178,8 @@ public class WebSocketManager extends HandlerThread {
                             user = JSON.parseObject(bundle.getString("user"));
                             preLoginHandler.preLogin(bundle);
                         } else {
-                            GeckoViewManager.instance().showMessage(App.instance().application().getString(com.mmbox.xbrowser.R.string.restart_after_login), 5);
+                            appLog.message("pilot", "重启App");
+//                            GeckoViewManager.instance().showMessage(App.instance().getString(com.mmbox.xbrowser.R.string.restart_after_login), 5);
                         }
                         break;
                     }
@@ -182,19 +187,24 @@ public class WebSocketManager extends HandlerThread {
                         Bundle bundle = msg.getData();
                         String message = bundle.getString("message");
                         if (TextUtils.isEmpty(message)) {
-                            message = App.instance().application().getString(com.mmbox.xbrowser.R.string.ai_disconnected);
+                            message = "断开";
                         }
-                        GeckoViewManager.instance().showMessage(message, 5);
+                        appLog.message("pilot", message);
+//                        GeckoViewManager.instance().showMessage(message, 5);
                         doDisConnect();
                         mSocketState = WebSocketState.IDEL;
                         break;
                     }
                     case MSG_CONNECT:
                         Bundle data = msg.getData();
-                        GeckoViewManager.instance().onConnected(data);
+                        appLog.message("pilot", "连接中");
+//                        GeckoViewManager.instance().onConnected(data);
+                        BubbleNotifier.show("app", "连接中");
                         doConnect(data);
                         break;
                     case MSG_UPLOAD_USER_INFO: {
+                        appLog.message("pilot", "链接成功");
+                        BubbleNotifier.show("app", "链接成功");
                         doUploadUserInfo();
                         break;
                     }
@@ -202,7 +212,9 @@ public class WebSocketManager extends HandlerThread {
                         doSendHeartbeat();
                         break;
                     case MSG_RECONNECT:
-                        GeckoViewManager.instance().showMessage(App.instance().application().getString(com.mmbox.xbrowser.R.string.ai_connecting), 15);
+                        appLog.message("pilot", "重新链接");
+                        BubbleNotifier.show("app", "重新链接");
+//                        GeckoViewManager.instance().showMessage(App.instance().getString(com.mmbox.xbrowser.R.string.ai_connecting), 15);
                         Bundle bundle = new Bundle();
                         bundle.putString("url", url);
                         bundle.putString("uri", uri);
@@ -275,7 +287,6 @@ public class WebSocketManager extends HandlerThread {
         if (TextUtils.isEmpty(token)) {
             return;
         }
-        BaiduLocationManager.instance().sendGPS();
         Request request = new Request.Builder().url(url).build();
         webSocket = client.newWebSocket(request, new MyListener());
     }
@@ -355,7 +366,8 @@ public class WebSocketManager extends HandlerThread {
         String payloadJson = resp.getString("payload");
         JSONObject payload = JSON.parseObject(payloadJson);
         String tips = payload.getString("title") + ":" + payload.getString("content");
-        GeckoViewManager.instance().showMessage(tips, 10);
+//        GeckoViewManager.instance().showMessage(tips, 10);
+        appLog.message("pilot", tips);
     }
 
     private void doServerPush(Bundle bundle) {
@@ -371,6 +383,7 @@ public class WebSocketManager extends HandlerThread {
         if (webSocket == null || TextUtils.isEmpty(frame)) {
             return;
         }
+        Log.e("myTag", "sendFrame: " + frame);
         webSocket.send(frame);
     }
 
@@ -395,7 +408,6 @@ public class WebSocketManager extends HandlerThread {
 
         @Override
         public void onMessage(WebSocket webSocket, String text) {
-//            Log.e("myTag", text);
             JSONObject resp = JSONObject.parseObject(text);
             String type = resp.getString("type");
             if ("heartbeat_response".equals(type)) {
@@ -407,7 +419,7 @@ public class WebSocketManager extends HandlerThread {
                 Boolean success = resp.getBoolean("success");
                 sessionId = resp.getString("session_id");
                 String rspMessage = resp.getString("message");
-                GeckoViewManager.instance().showMessage(rspMessage, 5);
+//                GeckoViewManager.instance().showMessage(rspMessage, 5);
                 if (success != null && success) {
                     workerHandler.sendEmptyMessage(MSG_UPLOAD_USER_INFO);
                     workerHandler.sendEmptyMessageDelayed(MSG_HEARTBEAT, 2000L);
@@ -417,8 +429,8 @@ public class WebSocketManager extends HandlerThread {
             else if ("ServerPushRequest".equals(type)) {
                 WebSocketHandlerMessage push = new WebSocketHandlerMessage();
                 push.putString("content", text);
-//                Log.e("myTag", "onMessage: " + text);
-                push.sendDelay(workerHandler, MSG_PUSH, GlobalConfig.MSG_PUSH_DELAY);
+                Log.e("myTag", "ServerPushRequest: " + text);
+                push.sendDelay(workerHandler, MSG_PUSH, 100L);
             }
         }
 

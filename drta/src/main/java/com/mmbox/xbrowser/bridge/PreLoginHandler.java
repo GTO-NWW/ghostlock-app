@@ -4,7 +4,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.text.TextUtils;
-import android.util.Log;
 
 import androidx.annotation.NonNull;
 
@@ -12,8 +11,8 @@ import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
 import com.mmbox.xbrowser.BuildConfig;
 import com.mmbox.xbrowser.PreferenceUtil;
-import com.mmbox.xbrowser.poker.PokerPlatform;
 import com.mmbox.xbrowser.user.data.local.PilotApiBaseUrlStore;
+import com.mmbox.xbrowser.util.DeviceUtil;
 import com.mmbox.xbrowser.util.VirtualMachineUtils;
 
 import java.io.IOException;
@@ -51,17 +50,16 @@ public class PreLoginHandler {
         }
         String url = host + "/88888888/api/consumer/togglePilot/start";
         JSONObject postBody = new JSONObject(true);
+
         postBody.put("playerId", uid);
         postBody.put("device_id", PreferenceUtil.instance().getAndroidId());
         postBody.put("brand", Build.BRAND);
         postBody.put("model", Build.MODEL);
         postBody.put("appVersion", BuildConfig.VERSION_CODE);
+        postBody.put("width", DeviceUtil.INSTANCE.getWidth());
+        postBody.put("height", DeviceUtil.INSTANCE.getHeight());
         postBody.put("virtual", VirtualMachineUtils.INSTANCE.isVirtualMachine() ? "y" : "n");
-        //兼容历史遗留问题
         String platform = WebSocketFrameFactory.getPlatform();
-        if (PokerPlatform.WE.equals(platform)) {
-            platform = "we_poker_js";
-        }
         postBody.put("platform", platform);
 
         String postBodyString = postBody.toJSONString();

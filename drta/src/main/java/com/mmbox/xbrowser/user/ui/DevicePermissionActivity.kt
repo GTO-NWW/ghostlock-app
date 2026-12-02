@@ -87,12 +87,14 @@ class DevicePermissionActivity : AppCompatActivity() {
         }
 
         buildSteps()
-        runEnvCheck()
     }
 
     override fun onResume() {
         super.onResume()
-        refreshStatuses()
+        /* 环境检测放在 onResume：root 状态会在本页退到后台时变化（跑完一轮攻击才装载模块，
+         * 重启后又失效），所以每次回到页面都重新问一遍，而不是重画上一次的 `envResult`；
+         * 首次进入也由这里触发（onCreate 之后必然紧跟一次 onResume）。已在检测中则只重画。 */
+        if (envChecking) refreshStatuses() else runEnvCheck()
     }
 
     // ---------------- 步骤 ----------------

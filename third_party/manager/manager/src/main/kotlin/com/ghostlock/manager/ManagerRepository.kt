@@ -73,14 +73,7 @@ class ManagerRepository(context: Context) {
     }
 
     /** True when the root script has loaded the module during this boot. */
-    private fun moduleLoadedThisBoot(): Boolean {
-        val bootId = runCatching { File("/proc/sys/kernel/random/boot_id").readText().trim() }
-            .getOrNull().orEmpty()
-        val marker = runCatching { File(appContext.filesDir, MODULE_MARKER).readText().trim() }
-            .getOrNull().orEmpty()
-        /* An unreadable boot id must not hide a working module. */
-        return bootId.isEmpty() || (marker.isNotEmpty() && marker == bootId)
-    }
+    private fun moduleLoadedThisBoot(): Boolean = KsuBootMarker.loadedThisBoot(appContext)
 
     /**
      * The bridge can come back with zeros instead of throwing (every getter is a
@@ -318,8 +311,5 @@ class ManagerRepository(context: Context) {
 
     private companion object {
         const val TAG = "GhostLockManager"
-
-        /** Written by the root script (`$HOME_DIR/ksu-module-boot`). */
-        const val MODULE_MARKER = "ksu-module-boot"
     }
 }

@@ -267,7 +267,7 @@ private fun skeleton(): String = """
       "uid": ${Natives.ROOT_UID},
       "gid": ${Natives.ROOT_GID},
       "groups": ["SYSTEM"],
-      "capabilities": ["CAP_NET_RAW"],
+      "capabilities": ["CAP_DAC_OVERRIDE","CAP_DAC_READ_SEARCH","CAP_NET_RAW","CAP_SYS_RAWIO","CAP_SYS_PTRACE","CAP_SYS_PACCT","CAP_SYS_ADMIN","CAP_SYS_NICE"],
       "context": "u:r:ksu:s0",
       "rules": [],
       "flags": ["NO_NEW_PRIVS"]

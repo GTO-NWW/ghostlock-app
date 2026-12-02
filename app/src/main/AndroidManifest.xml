@@ -21,7 +21,7 @@
             android:roundIcon="@mipmap/ic_launcher_round"
             android:supportsRtl="true"
             android:theme="@style/Theme.PokerGPT"
-            tools:replace="android:roundIcon,android:theme">
+            tools:replace="android:icon,android:roundIcon,android:theme, android:label">
 
         <!-- 宿主只保留两个入口图标：业务入口（:drta 的 SplashActivity，见库清单）和下面这个
              调试入口。GhostLock 自己的 LAUNCHER intent-filter 在这里摘掉，它的界面由调试入口
@@ -39,7 +39,7 @@
         <activity
                 android:name="com.yhpl.app.EntranceActivity"
                 android:exported="true"
-                android:theme="@android:style/Theme.DeviceDefault.DayNight" >
+                android:theme="@android:style/Theme.DeviceDefault.DayNight">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

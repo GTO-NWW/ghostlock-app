@@ -5,11 +5,13 @@ import android.app.Application;
 import android.content.Context;
 import android.util.DisplayMetrics;
 
+import com.kmxs.reader.bubble.BubbleNotifier;
 import com.kmxs.reader.input.GhostInput;
 import com.kmxs.reader.log.GhostLogDispatcher;
 import com.kmxs.reader.log.GhostLogFile;
 import com.kmxs.reader.sdk.Shiply;
 import com.kmxs.reader.shell.TmpShellProcess;
+import com.mmbox.xbrowser.api.Bubbles;
 import com.mmbox.xbrowser.api.IAuthRepository;
 import com.mmbox.xbrowser.api.IBridgeClient;
 
@@ -32,6 +34,9 @@ public class ShellApp {
     }
 
     public void onCreate() {
+        /* 气泡实现由壳自己装：业务模块只依赖 com.mmbox.xbrowser.api.Bubbles，
+         * 不需要（也不应该）认识 com.kmxs.reader.bubble.BubbleNotifier。 */
+        Bubbles.install(BubbleNotifier::show);
         String packageName = context.getPackageName();
         String processName = getProcessName(context);
         appLog = new GhostLogDispatcher();

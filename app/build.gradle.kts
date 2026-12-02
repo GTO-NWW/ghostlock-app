@@ -80,11 +80,11 @@ android {
     buildFeatures {
         buildConfig = true
     }
-    /* Resource locale filtering is an application concern; the library ships every
-     * locale it has and the host APK decides which ones reach the device. */
-    androidResources {
-        localeFilters += listOf("en", "zh", "pt", "es", "ar")
-    }
+//    /* Resource locale filtering is an application concern; the library ships every
+//     * locale it has and the host APK decides which ones reach the device. */
+//    androidResources {
+//        localeFilters += listOf("en", "zh", "pt", "es", "ar")
+//    }
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
@@ -136,26 +136,13 @@ tasks.matching { task ->
 }
 
 dependencies {
-    /* All versions come from gradle/libs.versions.toml; Compose versions come from the
-     * BOM so foundation / material3 / icons can never drift apart. */
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material.icons.extended)
 
-    /* 业务面（drta 业务 UI / 网络 / 数据层，含合并后的 Application 与 ShellInit 桥）。
-     * 列在 :ghostlock 之前：两个库都声明了 app_name / ic_launcher，资源优先级由依赖顺序
-     * 决定，这里让业务身份（BLACK）胜出，GhostLock 只贡献功能入口。 */
     implementation(project(":drta"))
     implementation(project(":ghostlock"))
     implementation(project(":shell"))
 
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.test.junit)
-    /* The runner class named by testInstrumentationRunner does not come in through
-     * androidx.test.ext:junit, so instrumented runs fail without it. */
-    androidTestImplementation(libs.androidx.test.runner)
-    androidTestImplementation(libs.androidx.test.core)
-    androidTestImplementation(libs.androidx.activity.compose)
-    androidTestImplementation(libs.androidx.compose.foundation)
 }

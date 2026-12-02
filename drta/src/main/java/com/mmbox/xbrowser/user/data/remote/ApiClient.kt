@@ -37,7 +37,7 @@ object ApiClient {
             .pingInterval(0, TimeUnit.SECONDS)
             .authenticator(TokenAuthenticator(tokenManager))
             .addInterceptor(AuthHeaderInterceptor(tokenManager))
-            .addInterceptor(HttpLoggingInterceptor { msg -> Log.d("myTag", msg) }.apply {
+            .addInterceptor(HttpLoggingInterceptor { msg -> Log.d("OKHTTP", msg) }.apply {
                 level = if (BuildConfig.DEBUG) {
                     HttpLoggingInterceptor.Level.BODY
                 } else {

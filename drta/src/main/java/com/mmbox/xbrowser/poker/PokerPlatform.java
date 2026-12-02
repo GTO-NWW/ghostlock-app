@@ -10,4 +10,6 @@ public interface PokerPlatform {
    String HALL = "poker_king";
 
    String RD = "rd_poker";
+
+   String AA = "aa_poker";
 }

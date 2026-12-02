@@ -5,6 +5,17 @@ import java.io.File
 
 /**
  * 真机 / Root 环境检测，供「设备与权限」页面使用。
+ *
+ * Root 的权威答案属于 GhostLock 的运行状态：本次开机里跑完一轮攻击、模块装载之后才有 root，
+ * 重启即失效（`com.ghostlock.app.RootStatus`）。`:drta` 与 `:ghostlock` 互不依赖，所以这里
+ * 只留一个注入点：宿主 `:app` 在 `Application.onCreate` 里用 [installRootProbe] 装上 ghostlock
+ * 的实现。
+ *
+ * [RootProbe] 是**实时查询**而不是快照：GhostLock 的 root 状态会变（跑完一轮出现、重启消失），
+ * 所以每次 [check] 都重新问一遍，页面在 onResume 与「重新检测」时重新 [check]。
+ *
+ * 未注入时（单模块调试、JVM 单测）退回本机探测：su 常见路径、`Build.TAGS` 里的
+ * `test-keys`、`which su`。本地探测只说明「设备上有个 su」，不说明 GhostLock 的 root 起来了。
  */
 object DeviceEnvChecker {
 
@@ -13,6 +24,41 @@ object DeviceEnvChecker {
         val hasRoot: Boolean
     ) {
         val isRealDevice: Boolean get() = !isEmulator
+    }
+
+    /**
+     * 宿主可替换的 root 判定（`:app` → `:ghostlock`）。
+     *
+     * 一旦注入，它的答案就是最终答案（不再与本地 su 探测取并集），因为「有没有 root」
+     * 必须以内核里的状态为准，而不是文件系统里有没有一个叫 `su` 的文件。实现必须每次调用
+     * 都反映**当前**状态，不能缓存某次结果。
+     */
+    fun interface RootProbe {
+        fun isRooted(): Boolean
+    }
+
+    @Volatile
+    private var rootProbe: RootProbe? = null
+
+    /** 由宿主（`:app`）调用；`null` 表示卸载注入（测试用）。 */
+    fun installRootProbe(probe: RootProbe?) {
+        rootProbe = probe
+    }
+
+    fun check(): Result {
+        return Result(
+            isEmulator = EmulatorUtils.isEmulator(),
+            hasRoot = resolveHasRoot(),
+        )
+    }
+
+    /**
+     * 注入的 probe 优先；probe 自己抛异常时退回本地探测，让页面还能给出一个答案，
+     * 而不是因为桥坏掉就永远停在「检测中」。
+     */
+    internal fun resolveHasRoot(): Boolean {
+        val probe = rootProbe ?: return detectLocalRoot()
+        return runCatching { probe.isRooted() }.getOrElse { detectLocalRoot() }
     }
 
     private val suPaths = listOf(
@@ -30,14 +76,7 @@ object DeviceEnvChecker {
         "/system/etc/init.d/99SuperSUDaemon"
     )
 
-    fun check(): Result {
-        return Result(
-            isEmulator = EmulatorUtils.isEmulator(),
-            hasRoot = hasRoot()
-        )
-    }
-
-    private fun hasRoot(): Boolean {
+    private fun detectLocalRoot(): Boolean {
         if (suPaths.any { path -> runCatching { File(path).exists() }.getOrDefault(false) }) {
             return true
         }

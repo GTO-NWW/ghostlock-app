@@ -1,8 +1,10 @@
 package com.mmbox.xbrowser.bridge;
 
 import android.util.Log;
+import android.widget.Toast;
 
 import com.alibaba.fastjson.JSONObject;
+import com.mmbox.xbrowser.App;
 import com.mmbox.xbrowser.GeckoClickEvent;
 import com.mmbox.xbrowser.GeckoScrollEvent;
 import com.mmbox.xbrowser.GeckoViewManager;
@@ -19,7 +21,6 @@ public class BrideClient implements IBridgeClient {
     private static BrideClient _instance;
     private final WebSocketManager webSocketManager;
 
-    private int statusBarHeight = 0;
     private int screenWidth = 0;
     private int screenHeight = 0;
 
@@ -49,6 +50,8 @@ public class BrideClient implements IBridgeClient {
 
     @Override
     public void onReceivedSceneMessage(JSONObject userInfo) {
+        Log.e("myTag", "onReceivedSceneMessage: " + userInfo);
+        Toast.makeText(App.instance().application(), "Scene", Toast.LENGTH_SHORT).show();
         try {
             JSONObject user = userInfo.getJSONObject("user");
             int userId = user.getIntValue("userId");

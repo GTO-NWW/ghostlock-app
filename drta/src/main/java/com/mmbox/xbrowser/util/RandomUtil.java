@@ -8,6 +8,14 @@ import java.util.Random;
 
 public class RandomUtil {
     private static final Random random = new Random();
+
+    public static int randomToBound(int max) {
+        return random.nextInt(max);
+    }
+    public static int randomToBound(int left, int right) {
+        int bound = right - left;
+        return randomToBound(bound) + left;
+    }
     public static int randomInt(int max){
         return random.nextInt(max);
     }

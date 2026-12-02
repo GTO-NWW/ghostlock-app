@@ -4,7 +4,9 @@ import android.text.TextUtils;
 
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
-import com.mmbox.xbrowser.GeckoViewManager;
+import com.kmxs.reader.bubble.BubbleNotifier;
+import com.mmbox.xbrowser.App;
+import com.mmbox.xbrowser.util.RandomUtil;
 
 import org.json.JSONException;
 
@@ -40,7 +42,7 @@ public class ActionHandler {
 
     // 关闭弹窗处理
     public void onClearAction() {
-        GeckoViewManager.instance().clearMessage();
+//        GeckoViewManager.instance().clearMessage();
     }
 
     private boolean isEmptyPayload(String payload) {
@@ -60,45 +62,32 @@ public class ActionHandler {
     }
 
     private void handleAction(JSONObject data) {
-        // private void handleAction(String action, int amount) {
-//        Log.e("myTag", data.toJSONString());
+        App.instance().getAppLog().message("pilot", data.toString());
         String payloadJson = data.getString("payload");
         if (TextUtils.isEmpty(payloadJson) || !payloadJson.startsWith("{")) {
             return;
         }
 
-//        Log.e("myTag", "###:"+payloadJson);
         JSONObject payload = JSON.parseObject(payloadJson);
         if (payload == null) {
             return;
         }
-
-
-        if ("tip".equals(data.getString("message_type"))
-                && "系统消息".equals(payload.getString("title"))
-                && "warning".equals(payload.getString("level"))) {
+        String messageType = data.getString("message_type");
+        if ("tip".equals(messageType)) {
             String content = payload.getString("content");
-            if (!TextUtils.isEmpty(content) && content.contains("燃油不足")) {
-                GeckoViewManager.instance().showFuelLowDialog(content);
-                return;
-            }
+            String title = payload.getString("title");
+            BubbleNotifier.show("app", title, content);
+            return;
         }
 
+
         String action = payload.getString("action");
-        Integer amount = payload.getInteger("amount");
+        int amount = payload.getIntValue("amount");
         String actionButton = payload.getString("action_button");
         long thinkTimeMs = payload.getLongValue("think_time");
         String method = "";
-        String actionText;
-        if ("tip".equals(data.getString("message_type"))
-                && "info".equals(payload.getString("level"))
-                && "燃油信息".equals(payload.getString("title"))) {
-            String fuelTip = formatFuelTip(payload.getString("content"));
-            actionText = TextUtils.isEmpty(fuelTip) ? null : FUEL_TIP_PREFIX + fuelTip;
-            amount = null;
-        } else {
-            actionText = action;
-            switch (action) {
+        String actionText = action;
+        switch (action) {
             case "raise": {
                 // 加注
                 method = "raiseBox";
@@ -144,18 +133,19 @@ public class ActionHandler {
                 }
                 break;
             }
-                default: {
-                    method = "";
-                    if (TextUtils.isEmpty(actionText)) {
-                        actionText = payload.getString("content");
-                    }
-                    break;
+            default: {
+                method = "";
+                if (TextUtils.isEmpty(actionText)) {
+                    actionText = payload.getString("content");
                 }
+                break;
             }
+
         }
-        if (amount != null && amount > 0) {
-            actionText = actionText + " : " + amount;
-        }
+//        if (amount != null && amount > 0) {
+//            actionText = actionText + " : " + amount;
+//        }
+
         if (TextUtils.isEmpty(actionText)) {
             return;
         }
@@ -204,7 +194,24 @@ public class ActionHandler {
             msg.put("action", actionText);
             msg.put("method", method);
             msg.put("id", String.valueOf(System.currentTimeMillis()));
-            GeckoViewManager.instance().sendMessage(actionText, method, msg, thinkTimeMs);
+//            GeckoViewManager.instance().sendMessage(actionText, method, msg, thinkTimeMs);
+
+            String amountLabel = "";
+            if (amount > 0) {
+                amountLabel = String.valueOf(amount);
+            }
+            BubbleNotifier.show(method, actionText, amountLabel);
+
+            // payload 带 click 轨迹时，按抬起坐标 + 原始按住时长点击
+            ClickGesture gesture = ClickGesture.parse(payload);
+            if (thinkTimeMs <= 0) {
+                thinkTimeMs = RandomUtil.randomInt(2000, 4000);
+            }
+            gesture.thinkTimeMs = thinkTimeMs;
+            if (gesture != null) {
+                App.instance().getAppLog().message("pilot", gesture.toString());
+                gesture.perform();
+            }
         } catch (JSONException e) {
         }
 
@@ -221,5 +228,4 @@ public class ActionHandler {
         String gameType = parts[0].substring("游戏类型：".length());
         return gameType + "\n" + parts[1] + "\u0002" + parts[2];
     }
-
 }

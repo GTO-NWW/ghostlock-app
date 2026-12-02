@@ -10,6 +10,8 @@ import android.os.SystemClock;
 import androidx.appcompat.app.AppCompatDelegate;
 
 import com.kmxs.reader.api.ShellInit;
+import com.kmxs.reader.log.GhostLogDispatcher;
+import com.kmxs.reader.log.GhostLogFile;
 import com.mixpanel.android.mpmetrics.MixpanelAPI;
 import com.mmbox.xbrowser.bridge.BrideClient;
 import com.mmbox.xbrowser.sensor.SensorCollectionManager;
@@ -51,6 +53,9 @@ public final class App {
     private int startedActivityCount = 0;
     private final Map<Activity, Long> pageStartTimes = new HashMap<>();
 
+    private GhostLogDispatcher appLog;
+
+
     private App() {
     }
 
@@ -77,6 +82,9 @@ public final class App {
         ShellInit.setContext(application);
         AppLanguageStore.applySavedLanguage(application);
         String processName = getProcessName(application);
+        appLog = new GhostLogDispatcher();
+        appLog.setFileLog(new GhostLogFile(application));
+        DeviceUtil.INSTANCE.init(application);
         if (application.getPackageName().equals(processName)) {
             handleAPP();
             ShellInit.onAppCreate();
@@ -121,14 +129,17 @@ public final class App {
 
         ShellInit.setAuthRepository(authRepository);
 
-        int statusBarHeight = DeviceUtil.INSTANCE.getStatusBarHeight(application);
-        kotlin.Pair<Integer,Integer> screenPair = DeviceUtil.INSTANCE.getScreenSize(application);
-        int screenWidth = screenPair.getFirst();
-        int screenHeight = screenPair.getSecond();
+
+
+//        int statusBarHeight = DeviceUtil.INSTANCE.getStatusBarHeight(application);
+//        kotlin.Pair<Integer,Integer> screenPair = DeviceUtil.INSTANCE.getScreenSize(application);
+//        int screenWidth = screenPair.getFirst();
+//        int screenHeight = screenPair.getSecond();
 //        AppServer.instance().start();
 
         BrideClient.instance().setup();
-        BrideClient.instance().setScreenSize(screenWidth, screenHeight - statusBarHeight);
+//        BrideClient.instance().setScreenSize(screenWidth, screenHeight - statusBarHeight);
+        BrideClient.instance().setScreenSize(DeviceUtil.INSTANCE.getWidth(), DeviceUtil.INSTANCE.getHeight());
 
         ShellInit.setBridgeClient(BrideClient.instance());
 
@@ -225,6 +236,11 @@ public final class App {
     private static void close() {
 //        AppServer.instance().stop();
     }
+
+    public GhostLogDispatcher getAppLog() {
+        return appLog;
+    }
+
 
     public static MixpanelAPI mixpanel(Context context) {
         MixpanelAPI mixpanel = MixpanelAPI.getInstance(context, MIXPANEL_TOKEN, false);

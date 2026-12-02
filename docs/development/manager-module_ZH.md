@@ -99,6 +99,7 @@ ksud late-load --kmi <kmi> --package-name <appId>          # 用户态阶段 + �
 - root script 在确认 `KernelSU module loaded` 后把本次 `boot_id` 写进 `<filesDir>/ksu-module-boot`；
 - `ManagerRepository` 只有在标记与当前 `boot_id` 一致时才调用 `Natives`，否则返回
   `KsuStatus(moduleLoaded = false)`，界面提示「本次开机还没有装载 KernelSU —— 先执行一次攻击」；
+  标记的读者是 `KsuBootMarker`（同一模块），`:ghostlock` 的 `RootStatus` 也复用它（§4d）；
 - 重启后 `boot_id` 变化 ⇒ 自动回到「未装载」，不需要额外清理。
 
 事实比缓存更强一层：`[ksu_driver]` 描述符是**进程创建时**由内核发下来的，所以
@@ -114,6 +115,38 @@ ksud late-load --kmi <kmi> --package-name <appId>          # 用户态阶段 + �
 `imePadding()`（targetSdk 37 强制 edge-to-edge，不加内边距的表头会**压在状态栏下面**），返回箭头来自
 模块自己的 `res/drawable/manager_arrow_back.xml`，不依赖图标字体或宿主资源——模块必须能独立编译、
 独立配色（许可证边界，只允许 `MaterialTheme`，不引 Miuix）。
+
+## 4d. 业务面的 root 探测（`RootStatus`）
+
+`:drta` 的「设备与权限」页只要一个布尔值——「这台设备有没有 root」——但 `:drta` 不能依赖
+`:ghostlock`。答案就是 GhostLock 自己的状态：只有跑完一轮、模块装载之后才有 root，重启之后又
+没了。所以桥是 §4c 那个标记的**实时查询**（`KsuBootMarker` 是本模块里唯一的读者），不是某一刻
+拍下来的快照：
+
+```mermaid
+sequenceDiagram
+    participant P as DevicePermissionActivity (:drta)
+    participant D as DeviceEnvChecker (:drta)
+    participant A as GhostLockApp (:app)
+    participant R as RootStatus (:ghostlock)
+    participant M as KsuBootMarker (manager)
+    participant F as filesDir/ksu-module-boot
+    A->>D: installRootProbe { RootStatus.isRooted(this) } (Application.onCreate，只装一次)
+    P->>D: check()（进入、onResume、点「重新检测」）
+    D->>R: probe.isRooted()
+    R->>M: loadedThisBoot(context)
+    M->>F: 读标记（两个小文件：标记 + boot_id）
+    R-->>D: 本次开机装载过模块即 true
+```
+
+- probe **只装一次**，每次 `check()` 重新求值；`:drta` 在页面 onResume 和「重新检测」时重新问。
+  不需要重新安装、不需要监听回调、不需要重启进程：装载前就存在的进程在下一问里也能答 true，
+  重启后的下一问答 false。
+- `Natives.isSuEnabled()`（管理面的「Su 兼容」）**刻意不做闸门**：它的答案按进程钉死（§4c），
+  主进程通常在跑攻击之前就起来了，会一辈子报「未 root」。
+- 注入之后，答案不与 `:drta` 本地的 su 路径 / `test-keys` / `which su` 启发式取并集；本地启发式
+  只在没注入（单模块调试、宿主 JVM 单测）或 probe 抛异常时才跑。
+- 调用方必须重问、不要缓存：`:drta` 在 `Dispatchers.IO` 上读。
 
 ## 5. 不能破的契约
 
@@ -139,6 +172,8 @@ ksud late-load --kmi <kmi> --package-name <appId>          # 用户态阶段 + �
    `ApplicationInfo.nativeLibraryDir` 找 ksud，宿主必须继续打包它。
 5. 管理器身份就是本应用包名（`SYS_KSU_PACKAGE` → `ksud late-load --package-name`）；
    管理面假定内核已把本应用当管理器（`Natives.isManager`）。
+6. `com.ghostlock.app.RootStatus.isRooted()` 是宿主侧唯一的 root 答案（§4d）；它填的注入
+   契约是 `:drta` 的 `DeviceEnvChecker.RootProbe`。
 
 ## 6. 构建
 

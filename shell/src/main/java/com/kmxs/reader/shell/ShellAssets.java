@@ -36,7 +36,7 @@ public final class ShellAssets {
     /** 资源内容版本：改了 assets/shell 下的任何字节日志就 +1，保证装新包一定重拷。 */
     private static final int ASSET_REVISION = 2;
     
-    public final static boolean MYT = true;
+    public final static boolean MYT = false;
     private static final String KEY_VERSION = "copied_version_hidden";
 
     /** 抓包二进制落盘名，别用 ghosttap 这种好猜的名字。 */

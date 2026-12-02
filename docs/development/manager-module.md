@@ -116,7 +116,9 @@ identity is fine. Therefore:
   `<filesDir>/ksu-module-boot`;
 - `ManagerRepository` calls `Natives` only when that marker matches the current
   `boot_id`, otherwise it returns `KsuStatus(moduleLoaded = false)` and the screen
-  says "KernelSU is not loaded in this boot yet — run the attack once";
+  says "KernelSU is not loaded in this boot yet — run the attack once"; the reader is
+  `KsuBootMarker` (same module), which `:ghostlock`'s `RootStatus` reuses for the host
+  probe (§4d);
 - a reboot changes `boot_id`, so the state goes back to "not loaded" by itself.
 
 The descriptor itself is handed out when a process is created, so the real
@@ -137,6 +139,42 @@ edge to edge, so an unpadded header ends up **underneath** the status bar) and
 draws its back arrow from `res/drawable/manager_arrow_back.xml` rather than an
 icon font or a host resource — the module must stay compilable and themed on its
 own (license boundary, `MaterialTheme` only, no Miuix).
+
+## 4d. Root probe for the business module (`RootStatus`)
+
+`:drta`'s「设备与权限」page needs one boolean — "is this device rooted" — but `:drta`
+must not depend on `:ghostlock`. The answer is GhostLock's own state: root exists only
+after a run loaded the module, and it is gone after a reboot. The bridge is therefore a
+**live query** of the marker from §4c — `KsuBootMarker` in this module is the single
+reader of `<filesDir>/ksu-module-boot` — not a captured snapshot:
+
+```mermaid
+sequenceDiagram
+    participant P as DevicePermissionActivity (:drta)
+    participant D as DeviceEnvChecker (:drta)
+    participant A as GhostLockApp (:app)
+    participant R as RootStatus (:ghostlock)
+    participant M as KsuBootMarker (manager)
+    participant F as filesDir/ksu-module-boot
+    A->>D: installRootProbe { RootStatus.isRooted(this) } (Application.onCreate, once)
+    P->>D: check() (on start, on resume, on「重新检测」)
+    D->>R: probe.isRooted()
+    R->>M: loadedThisBoot(context)
+    M->>F: read marker (2 small files: marker + boot_id)
+    R-->>D: true once a run loaded the module this boot
+```
+
+- The probe is installed **once** and re-evaluated on every `check()`; `:drta` re-asks
+  on page resume and on its re-check action. No re-installation, no listener plumbing,
+  no process restart: the next query after a run answers true even in a process that
+  started before the load, and the next query after a reboot answers false.
+- `Natives.isSuEnabled()` (the management screen's「Su 兼容」) is deliberately **not** the
+  gate: its answer is pinned per process (§4c), so the main process — usually started
+  before the run — would report "not rooted" for its whole life.
+- Once installed, the answer is not OR-ed with `:drta`'s local `su`-path / `test-keys` /
+  `which su` heuristic; that heuristic only runs when nothing was installed (single-module
+  debugging, host-JVM tests) or when the probe throws.
+- Callers must re-ask, never cache: `:drta` reads it on `Dispatchers.IO`.
 
 ## 5. Contracts that must not break
 
@@ -167,6 +205,8 @@ own (license boundary, `MaterialTheme` only, no Miuix).
 5. The manager identity is the app's own package (`SYS_KSU_PACKAGE` →
    `ksud late-load --package-name`); the management surface assumes the kernel
    already treats this app as the manager (`Natives.isManager`).
+6. `com.ghostlock.app.RootStatus.isRooted()` stays the single root answer for hosts
+   (§4d); the probe contract it fills is `:drta`'s `DeviceEnvChecker.RootProbe`.
 
 ## 6. Build
 

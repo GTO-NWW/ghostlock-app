@@ -493,6 +493,59 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
+
+            <LinearLayout
+                    android:id="@+id/cardAa"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_drta_game_row"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="14dp">
+
+                <ImageView
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
+                        android:contentDescription="AA"
+                        android:src="@drawable/red_dragon" />
+
+                <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                    <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="AA Poker"
+                            android:textColor="@color/drta_text"
+                            android:textSize="15sp" />
+
+                    <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/game_subtitle_classic"
+                            android:textColor="@color/drta_muted"
+                            android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="6dp"
+                        android:text="@string/enter"
+                        android:textColor="@color/drta_gold"
+                        android:textSize="13sp" />
+            </LinearLayout>
+
             <!-- 快捷入口 -->
             <LinearLayout
                 android:layout_width="match_parent"

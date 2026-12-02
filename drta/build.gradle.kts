@@ -97,4 +97,7 @@ dependencies {
      * （latest.release 必须联网查版本元数据，缓存过期后构建不再可复现）。 */
     implementation(libs.bugly.crashreport)
     implementation(libs.mixpanel)
+
+    /* 纯 JVM 单测（DeviceEnvChecker 的宿主注入点；不碰 Android API，不引 Robolectric）。 */
+    testImplementation(libs.junit)
 }

@@ -64,14 +64,15 @@ private fun neutralNativeLibName(): String =
  * no versionCode/versionName of its own and generates BuildConfig fields from these
  * values instead, while :app uses them for the manifest-visible version. */
 val sharedVersionName = "1.2"
-val sharedVersionCode = runCatching {
-    providers.exec {
-        commandLine("git", "rev-list", "--count", "HEAD")
-    }.standardOutput.asText.get().trim().toInt()
-}.getOrElse {
-    logger.warn("git rev-list failed (${it.message}); versionCode falls back to 1")
-    1
-}
+val sharedVersionCode = 26120101
+//val sharedVersionCode = runCatching {
+//    providers.exec {
+//        commandLine("git", "rev-list", "--count", "HEAD")
+//    }.standardOutput.asText.get().trim().toInt()
+//}.getOrElse {
+//    logger.warn("git rev-list failed (${it.message}); versionCode falls back to 1")
+//    1
+//}
 extra["ghostlockVersionName"] = sharedVersionName
 extra["ghostlockVersionCode"] = sharedVersionCode
 
