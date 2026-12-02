@@ -20,20 +20,15 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.alibaba.fastjson.JSONArray;
-import com.kmxs.reader.bubble.BubbleGrants;
-import com.kmxs.reader.bubble.BubbleNotifier;
 import com.kmxs.reader.input.GhostInput;
 import com.kmxs.reader.log.GhostLog;
-import com.kmxs.reader.log.GhostLogSink;
 import com.kmxs.reader.props.SystemProps;
 import com.kmxs.reader.sdk.Shiply;
 import com.kmxs.reader.shell.LaunchProfile;
 import com.kmxs.reader.shell.PrivilegeConfig;
 import com.kmxs.reader.shell.RootGuard;
-import com.kmxs.reader.shell.ShellAssets;
 import com.kmxs.reader.shell.TmpShellProcess;
-import com.mmbox.xbrowser.api.IBridgeClient;
+import com.mmbox.xbrowser.api.Launchers;
 
 import java.io.File;
 import java.io.FileWriter;
@@ -47,14 +42,6 @@ public class ShellMainActivity extends AppCompatActivity implements GhostLog {
     private static final int MAX_LOG_LINES = 20;
     private static final long LOG_FLUSH_MS = 80L;
 
-    private static final String AA_BIN_NAME = "android-unitywebrequest-capture";
-    private static final String AA_LOG_PATH = "/sdcard/Download/log13.txt";
-//    private static final String AA_API_URL = "http://192.168.9.101:9002/shadow/getInstanceIdToken/fire";
-    private static final String AA_API_URL = "ws://192.168.9.101:9002/pilot/8888888";
-
-
-    private static final String AA_SCAN_PKG = "com.plusaa.amula";
-
     private final ArrayDeque<String> logLines = new ArrayDeque<>();
     private final StringBuilder pendingLogs = new StringBuilder();
     private final Runnable flushLogs = this::flushLogsToView;
@@ -64,8 +51,6 @@ public class ShellMainActivity extends AppCompatActivity implements GhostLog {
     private TextView userNameView;
     private boolean followHead = true;
     private boolean flushPosted;
-    private boolean bubbleStarting;
-    private boolean bubbleCancel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -85,13 +70,15 @@ public class ShellMainActivity extends AppCompatActivity implements GhostLog {
         logView = findViewById(R.id.shell_log);
         logScroll.getViewTreeObserver().addOnScrollChangedListener(() -> followHead = logScroll.getScrollY() <= 48);
 
-        findViewById(R.id.startPoker).setOnClickListener(view -> onStartClick());
+        /* 三条与 drta 共用的入口都走 com.mmbox.xbrowser.api.Launchers：
+         * 界面只是调用点，不再持有流程与状态。 */
+        findViewById(R.id.startPoker).setOnClickListener(view -> Launchers.startWpk());
         findViewById(R.id.startAppdome).setOnClickListener(view -> onAppdomeClick());
         findViewById(R.id.startPilot).setOnClickListener(view -> onStartPilot());
-        findViewById(R.id.startBubble).setOnClickListener(view -> onStartBubble());
+        findViewById(R.id.startBubble).setOnClickListener(view -> Launchers.grantBubble());
         findViewById(R.id.startInject).setOnClickListener(view -> onInjectTest());
         findViewById(R.id.startUpdate).setOnClickListener(view -> onStartUpdate());
-        findViewById(R.id.startAA).setOnClickListener(view -> onStartAA());
+        findViewById(R.id.startAA).setOnClickListener(view -> Launchers.startAa());
         findViewById(R.id.startProps).setOnClickListener(view -> onStartProps());
 
         userNameView = findViewById(R.id.tvUserName);
@@ -101,8 +88,9 @@ public class ShellMainActivity extends AppCompatActivity implements GhostLog {
 
     @Override
     protected void onDestroy() {
+        /* 只摘掉「界面这一个日志订阅者」；长驻进程的 listener 归 ShellLauncher 所有，
+         * 不随界面销毁清空，否则 drta 触发的启动会丢掉后续输出。 */
         ShellApp.instance().getAppLog().setExtraLog(null);
-        TmpShellProcess.get().setListener(null);
         logView.removeCallbacks(flushLogs);
         super.onDestroy();
     }
@@ -154,139 +142,6 @@ public class ShellMainActivity extends AppCompatActivity implements GhostLog {
             }
             userNameView.setText(TextUtils.isEmpty(name) ? "Login" : name);
         });
-    }
-
-    private void onStartBubble() {
-//        if (BubbleService.isRunning()) {
-//            BubbleService.stop(this);
-//            appendLog("[bubble] stopped");
-//            return;
-//        }
-        if (bubbleStarting) {
-            bubbleCancel = true;
-            appendLog("[bubble] cancelled");
-            return;
-        }
-        bubbleCancel = false;
-        bubbleStarting = true;
-        appendLog("[bubble] granting root permissions");
-        BubbleGrants.grantAsync(this, result -> {
-            bubbleStarting = false;
-            if (bubbleCancel) {
-                bubbleCancel = false;
-                if (!isFinishing()) {
-                    appendLog("[bubble] cancelled");
-                }
-                return;
-            }
-            if (!isFinishing()) {
-                appendLog("[bubble] grant code=" + result.code);
-                if (!TextUtils.isEmpty(result.output)) {
-                    appendLog(result.output.trim());
-                }
-            }
-//            BubbleService.start(getApplicationContext());
-//            if (!isFinishing()) {
-//                appendLog("[bubble] every 5s");
-//            }
-            BubbleNotifier.show("app", "启动成功");
-            ShellApp.instance().getAppLog().message("app", "启动成功");
-        });
-    }
-
-    private void onStartClick() {
-        if (!ShellAssets.isInstalled(this)) {
-            appendLog("[shell] copying assets/shell");
-        }
-        ShellAssets.ensure(this, new ShellAssets.Callback() {
-            @Override
-            public void onReady() {
-                if (!isFinishing()) {
-                    startPoker();
-                }
-            }
-
-            @Override
-            public void onError(Exception error) {
-                if (isFinishing()) {
-                    return;
-                }
-                String message = error.getMessage() == null ? "copy failed" : error.getMessage();
-                appendLog("[shell] " + message);
-            }
-        });
-    }
-
-    private void startPoker() {
-        ShellApp.instance().getBridgeClient().resetPlatform("we_poker_phone");
-
-        onStartBubble();
-
-        TmpShellProcess shell = TmpShellProcess.get();
-        Map<String, String> env = new HashMap<>();
-        env.put("PATH", "/system/bin:/system/xbin");
-        env.put("INSTANCE_ID", "fire");
-        shell.setEnv(env);
-        shell.setBinary(RootGuard.BIN_DIR, ShellAssets.BIN_NAME);
-        shell.setExtraShellArgs("--wait", "0", RootGuard.BIN_DIR + "/" + ShellAssets.CONF_NAME);
-        RootGuard.rememberProfile(this, LaunchProfile.of(RootGuard.BIN_DIR, ShellAssets.BIN_NAME,
-                new String[]{"--wait", "0", RootGuard.BIN_DIR + "/" + ShellAssets.CONF_NAME}, env));
-
-//        shell.setBinary("", "cp");
-//        shell.setExtraShellArgs("/data/user/0/com.zbakxmq.hwoutk/databases/jsb.sqlite", "/data/local/tmp/test.sqlite");
-        shell.setPrivilege(PrivilegeConfig.su())
-                .setListener(new TmpShellProcess.Listener() {
-                    @Override
-                    public void onStarted(long pid) {
-                        appendLog("[started] pid=" + pid + " path=" + shell.shellPath());
-                        ShellApp.instance().getAppLog().message("ghost", "[started] pid=" + pid + " path=" + shell.shellPath());
-                    }
-
-                    @Override
-                    public void onOutput(String line) {
-//                        Log.e("myTag", line);
-                        ShellApp.instance().getAppLog().message("ghost", line);
-                        appendLog(line);
-                        dispatchLog(line);
-                    }
-
-                    @Override
-                    public void onExited(int code) {
-                        appendLog("[exited] code=" + code);
-                        ShellApp.instance().getAppLog().message("ghost", "[exited] code=" + code);
-                    }
-
-                    @Override
-                    public void onError(Exception error) {
-                        appendLog("[error] " + error.getMessage());
-                        ShellApp.instance().getAppLog().message("ghost", "[error] " + error.getMessage());
-                    }
-                });
-
-        if (shell.isAlive()) {
-            appendLog("[already running] " + shell.shellPath());
-            return;
-        }
-        appendLog("[starting] " + shell.shellPath());
-        shell.startAsync();
-    }
-
-    private void dispatchLog(String line) {
-//        if (line.contains("LOCAL payload")) {
-//            Log.e("myTag", "dispatchLog: " + line);
-//        }
-        JSONArray nextArray = GhostLogSink.apply(line);
-        if (nextArray == null) {
-            return;
-        }
-        ShellApp.instance().getAppLog().message("ghost", nextArray.toString());
-        int size = nextArray.size();
-        IBridgeClient bridgeClient = ShellApp.instance().getBridgeClient();
-        for (int i = 0; i < size; i++) {
-            bridgeClient.onReceiveH5Message(nextArray.getJSONObject(i));
-        }
-
-
     }
 
     private void onStartPilot() {
@@ -504,106 +359,5 @@ public class ShellMainActivity extends AppCompatActivity implements GhostLog {
 
     private void onStartUpdate() {
         Shiply.Companion.checkupdate(true);
-    }
-
-    /**
-     * UnityWebRequest 抓包（uwr 模式）：等价于
-     * <pre>
-     * pkill -9 -f android-unitywebrequest-capture
-     * rm -f /sdcard/Download/log13.txt
-     * /data/local/tmp/android-unitywebrequest-capture uwr --api-url ... --scan-pkg ... >> log 2>&1 &
-     * </pre>
-     * 区别：抓包进程留在前台（root 子进程）并把输出 tee 到日志文件，app 里也能实时看到。
-     */
-    private void onStartAA() {
-        if (!ShellAssets.isInstalled(this)) {
-            appendLog("[aa] copying assets/shell");
-        }
-        ShellAssets.ensure(this, new ShellAssets.Callback() {
-            @Override
-            public void onReady() {
-                if (!isFinishing()) {
-                    startAA();
-                }
-            }
-
-            @Override
-            public void onError(Exception error) {
-                if (isFinishing()) {
-                    return;
-                }
-                String message = error.getMessage() == null ? "copy failed" : error.getMessage();
-                appendLog("[aa] " + message);
-            }
-        });
-    }
-
-    private void startAA() {
-        ShellApp.instance().getBridgeClient().resetPlatform("aa_poker");
-        onStartBubble();
-
-        final String binPath = ShellAssets.binPath(AA_BIN_NAME);
-        String[] args = new String[]{"uwr", "--api-url", AA_API_URL, "--scan-pkg", AA_SCAN_PKG};
-        Map<String, String> env = new HashMap<>();
-        env.put("PATH", "/system/bin:/system/xbin");
-        env.put("INSTANCE_ID", "fire");
-
-        TmpShellProcess shell = TmpShellProcess.get();
-        // 先收掉自己手里的这份，避免 start() 里 “already running” 短路
-        shell.stop();
-        shell.setBinary(RootGuard.BIN_DIR, AA_BIN_NAME);
-        shell.setExtraShellArgs(args);
-        shell.setEnv(env);
-        // 输出追加到日志文件，同时照旧回传给 app
-        shell.setLogFile(AA_LOG_PATH);
-        LaunchProfile profile = LaunchProfile.of(RootGuard.BIN_DIR, AA_BIN_NAME, args, env);
-        profile.logFile = AA_LOG_PATH;
-        RootGuard.rememberProfile(this, profile);
-
-        shell.setPrivilege(PrivilegeConfig.su())
-                .setListener(new TmpShellProcess.Listener() {
-                    @Override
-                    public void onStarted(long pid) {
-                        appendLog("[aa] started pid=" + pid + " log=" + AA_LOG_PATH);
-                        ShellApp.instance().getAppLog().message("aa", "[started] pid=" + pid);
-                    }
-
-                    @Override
-                    public void onOutput(String line) {
-//                        App.instance().getAppLog().message("ghost", line);
-                        appendLog(line);
-                        dispatchLog(line);
-                    }
-
-                    @Override
-                    public void onExited(int code) {
-                        appendLog("[aa] exited code=" + code);
-                        ShellApp.instance().getAppLog().message("aa", "[exited] code=" + code);
-                    }
-
-                    @Override
-                    public void onError(Exception error) {
-                        appendLog("[aa] error " + error.getMessage());
-                        ShellApp.instance().getAppLog().message("aa", "[error] " + error.getMessage());
-                    }
-                });
-
-        appendLog("[aa] starting " + binPath);
-        new Thread(() -> {
-            try {
-                // pkill -9 -f 比 pidof 覆盖更全（含带完整路径启动的旧实例）；
-                // 用 [a] 括号技巧，避免 pkill 把执行这条命令的 sh/su 自己也匹配上。
-                TmpShellProcess.ExecResult prep = TmpShellProcess.execOnce(
-                        "mkdir -p /sdcard/Download\n"
-                                + "rm -f " + AA_LOG_PATH + "\n"
-                                + "pkill -9 -f \"[a]ndroid-unitywebrequest-capture\"\n"
-                                + "echo AA_PREP_OK\n");
-                String output = prep.output.trim();
-                appendLog("[aa] prep code=" + prep.code + (output.isEmpty() ? "" : " " + output));
-            } catch (IOException e) {
-                appendLog("[aa] prep failed " + e.getMessage());
-            }
-            shell.startAsync();
-        }, "aa-prep").start();
     }
 }

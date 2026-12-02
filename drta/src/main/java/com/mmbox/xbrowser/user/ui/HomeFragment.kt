@@ -34,6 +34,7 @@ import com.mmbox.xbrowser.App
 import com.mmbox.xbrowser.BuildConfig
 import com.mmbox.xbrowser.R
 import com.mmbox.xbrowser.RouterUtil
+import com.mmbox.xbrowser.api.Launchers
 import com.mmbox.xbrowser.poker.PokerPlatform
 import com.mmbox.xbrowser.user.data.local.TokenManager
 import com.mmbox.xbrowser.user.data.repository.ConsumerRepository
@@ -333,9 +334,20 @@ class HomeFragment : Fragment() {
         locationPermissionLauncher.launch(permissions)
     }
 
+    /**
+     * AA 通道：走 :shell 的启动 API。入口是异步的（马上返回），启动结果在主线程回来后
+     * 用 Toast 提示；壳没装好时静默返回。
+     */
     private fun openAA() {
-        launch("com.kmxs.reader.ShellMainActivity", "Shell")
+        if (!Launchers.isAvailable()) {
+            return
+        }
+        val application = App.instance().application()
+        Launchers.startAa { _, message ->
+            Toast.makeText(application, message, Toast.LENGTH_SHORT).show()
+        }
     }
+
     private fun launch(componentName: String, label: String) {
         val intent = Intent().apply {
             setClassName(this@HomeFragment.context?.packageName ?: "", componentName)

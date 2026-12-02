@@ -1,8 +1,5 @@
 package com.mmbox.xbrowser;
 
-import android.os.Bundle;
-import android.widget.Toast;
-
 import com.mmbox.xbrowser.api.Bubbles;
 
 /**
@@ -51,32 +48,6 @@ public class GeckoViewManager {
 //      delayHandler.sendScroll(geckoView, mPoint, queue);
     }
 
-    public void clearMessage() {
-//      mLabel.clearMessage();
-    }
-
-    public void showMessage(String msg, int time) {
-//      if (mLabel == null) {
-//         return;
-//      }
-//      long delayMillis = time * 1000L;
-//      mLabel.displayMessageAsync(msg, delayMillis);
-//        sendMessage("app", msg);
-    }
-
-    public void onConnected(Bundle data) {
-        Toast.makeText(App.instance().application(), App.instance().application().getString(R.string.ai_connecting), Toast.LENGTH_SHORT).show();
-        GeckoViewManager.instance().showMessage(App.instance().application().getString(R.string.ai_connecting), 10);
-        boolean clicker = data.getBoolean("clicker", false);
-//      toolMenuBar.setClickerEnable(clicker);
-    }
-
-    public void showFuelLowDialog(String content) {
-//      if (mLabel == null || !(mLabel.getContext() instanceof FragmentActivity)) {
-//         return;
-//      }
-
-    }
 
     public void show(String method, String title) {
         Bubbles.show(method, title, "");
