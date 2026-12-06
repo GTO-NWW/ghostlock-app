@@ -130,6 +130,16 @@ public final class ShellLauncher implements ILauncher {
         }
     }
 
+//    private BubbleTickThread bubbleTickThred;
+//
+//    private void startBubble() {
+//        if (bubbleTickThred != null) {
+//            bubbleTickThred.stopTick();
+//        }
+//        bubbleTickThred = new BubbleTickThread("bubble");
+//        bubbleTickThred.start();
+//    }
+
     @Override
     public void grantBubble() {
         if (bubbleStarting) {
@@ -158,6 +168,7 @@ public final class ShellLauncher implements ILauncher {
             }
             Bubbles.show("app", "启动成功");
             log("app", "启动成功");
+//            startBubble();
         });
     }
 

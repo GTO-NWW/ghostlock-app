@@ -137,15 +137,16 @@ public class IconUtils {
             canvas.drawText(subtitle, width / 2f, subtitleY, paint);
         }
 
-        String timestamp = new SimpleDateFormat("mm:ss", Locale.US).format(new Date());
-        paint.setColor(Color.GRAY);
-        paint.setTypeface(Typeface.DEFAULT_BOLD);
-        paint.setTextAlign(Paint.Align.LEFT);
-        paint.setTextSize(textSizePx * TIMESTAMP_SCALE);
-        fitTextWidth(paint, timestamp, maxTextWidth);
-        Paint.FontMetrics timeMetrics = paint.getFontMetrics();
-        float timeY = height - insetPx - paddingPx - timeMetrics.descent;
-        canvas.drawText(timestamp, contentLeft, timeY, paint);
+
+//        String timestamp = new SimpleDateFormat("mm:ss", Locale.US).format(new Date());
+//        paint.setColor(Color.GRAY);
+//        paint.setTypeface(Typeface.DEFAULT_BOLD);
+//        paint.setTextAlign(Paint.Align.LEFT);
+//        paint.setTextSize(textSizePx * TIMESTAMP_SCALE);
+//        fitTextWidth(paint, timestamp, maxTextWidth);
+//        Paint.FontMetrics timeMetrics = paint.getFontMetrics();
+//        float timeY = height - insetPx - paddingPx - timeMetrics.descent;
+//        canvas.drawText(timestamp, contentLeft, timeY, paint);
 
         // 4. 创建 IconCompat
         if (isAdaptive) {
