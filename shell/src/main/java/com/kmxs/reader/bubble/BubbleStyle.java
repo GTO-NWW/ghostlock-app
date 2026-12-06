@@ -17,12 +17,12 @@ import com.kmxs.reader.R;
 
 class BubbleStyle {
 
-    public static Person getPerson( BubbleMessage message) {
+    public static Person getPerson(BubbleMessage message) {
         String name = null;
-        if (message != null){
+        if (message != null) {
             name = message.partner;
         }
-        if (TextUtils.isEmpty(name)){
+        if (TextUtils.isEmpty(name)) {
             name = "Default";
         }
         Person.Builder partnerBuilder = new Person.Builder()
@@ -61,23 +61,37 @@ class BubbleStyle {
     }
 
     static int drawableFor(int action) {
+//        switch (action) {
+//            case 0:
+//                return R.drawable.person_bet;
+//            case 1:
+//                return R.drawable.person_call;
+//            case 2:
+//                return R.drawable.person_check;
+//            case 3:
+//                return R.drawable.person_fold;
+//            case 4:
+//                return R.drawable.person_allin;
+//            case 5:
+//                return R.drawable.person_app;
+//            default:
+//                return R.drawable.person_other;
+//        }
         switch (action) {
             case 0:
-                return R.drawable.person_bet;
             case 1:
-                return R.drawable.person_call;
+                return R.drawable.tip_yellow;
             case 2:
-                return R.drawable.person_check;
+                return R.drawable.tip_green;
             case 3:
-                return R.drawable.person_fold;
             case 4:
-                return R.drawable.person_allin;
+                return R.drawable.tip_red;
             case 5:
-                return R.drawable.person_app;
             default:
-                return R.drawable.person_other;
+                return R.drawable.tip_app;
         }
     }
+
     static String labelFor(int action) {
         switch (action) {
             case 0:

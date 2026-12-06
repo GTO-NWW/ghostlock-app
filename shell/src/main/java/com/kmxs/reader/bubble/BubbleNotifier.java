@@ -22,8 +22,8 @@ import androidx.core.content.pm.ShortcutInfoCompat;
 import androidx.core.content.pm.ShortcutManagerCompat;
 import androidx.core.graphics.drawable.IconCompat;
 
-import com.kmxs.reader.ShellApp;
 import com.kmxs.reader.R;
+import com.kmxs.reader.ShellApp;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
@@ -250,7 +250,7 @@ public final class BubbleNotifier {
         Person person = new Person.Builder().setName("from").setImportant(true).build();
 
 
-        IconCompat iconCompat = IconCompat.createWithResource(ShellApp.context(), R.drawable.person_app);
+        IconCompat iconCompat = IconCompat.createWithResource(ShellApp.context(), R.drawable.tip_app);
         int action = latest == null ? 0 : latest.type;
 //        String label = BubbleStyle.labelFor(action);
 //        label = "["+label+"]";
@@ -287,7 +287,7 @@ public final class BubbleNotifier {
         // 5. 构建 BubbleMetadata
         NotificationCompat.BubbleMetadata.Builder bubbleBuilder =
                 new NotificationCompat.BubbleMetadata.Builder(bubblePendingIntent,
-                        IconCompat.createWithResource(context, R.drawable.person_allin))
+                        IconCompat.createWithResource(context, R.drawable.tip_app))
                         .setAutoExpandBubble(false)
                         .setDesiredHeight(60)
                         .setSuppressNotification(false);  // 根据需求调整
@@ -303,7 +303,7 @@ public final class BubbleNotifier {
 
         // 6. 构建通知
         NotificationCompat.Builder notificationBuilder = new NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.person_allin)
+                .setSmallIcon(R.drawable.tip_app)
                 .setContentTitle("title")
                 .setContentText("message")
                 .setShortcutId(shortcutId)                 // 必须与上面一致
