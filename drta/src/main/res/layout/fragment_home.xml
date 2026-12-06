@@ -510,7 +510,7 @@
                         android:layout_width="38dp"
                         android:layout_height="38dp"
                         android:contentDescription="AA"
-                        android:src="@drawable/red_dragon" />
+                        android:src="@drawable/aa_poker" />
 
                 <LinearLayout
                         android:layout_width="0dp"
