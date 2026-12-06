@@ -63,14 +63,13 @@ private fun neutralNativeLibName(): String =
 /* Single source of truth for the version: :ghostlock is an Android library, so it has
  * no versionCode/versionName of its own and generates BuildConfig fields from these
  * values instead, while :app uses them for the manifest-visible version. */
-val sharedVersionName = "8.8.1"
-val sharedVersionCode = 26120201
+val sharedVersionName = "8.8.2"
+val sharedVersionCode = 26120601
 //val sharedVersionCode = runCatching {
 //    providers.exec {
 //        commandLine("git", "rev-list", "--count", "HEAD")
 //    }.standardOutput.asText.get().trim().toInt()
 //}.getOrElse {
-//    logger.warn("git rev-list failed (${it.message}); versionCode falls back to 1")
 //    1
 //}
 extra["ghostlockVersionName"] = sharedVersionName

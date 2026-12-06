@@ -1,5 +1,5 @@
 # Drta 业务库的 R8 规则（AGP 会把 src/main/keepRules 下的所有文件合并进 R8）。
-# 只有宿主开了 release 优化 / minify 时才会用到，debug 包不受影响。
+# 只有跑过 R8 的构建才会用到：release，以及 :app 的 debug（debug 也开了 optimization）。
 
 # 1) 可选集成的 missing class
 #    fastjson 的字节码里引用 guava / joda / awt / moneta / springfox / jersey 这些
@@ -19,9 +19,53 @@
 # 2) Gson 反射模型（Retrofit converter-gson 用字段名映射 JSON）
 #    混淆字段名会让 release 包的响应解析静默变成 null，所以整个 model 包保留。
 -keep class com.mmbox.xbrowser.user.data.model.** { *; }
+#    FuelRecordResponse 的文件在 user/data/model 下，但 package 声明是 data.model，
+#    只按目录/包名匹配的规则漏掉它，这里补上同一个包（仅缺这棵子树才需要）。
+-keep class com.mmbox.xbrowser.data.model.** { *; }
 
 # 3) 反射 / 序列化需要的通用属性，以及 fastjson 注解字段。
+#    Signature/InnerClasses/EnclosingMethod：泛型返回类型与嵌套类；
+#    RuntimeVisible*Annotations/AnnotationDefault：Retrofit 读方法/参数注解与注解默认值。
 -keepattributes Signature, InnerClasses, EnclosingMethod
+-keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
+-keepattributes AnnotationDefault
 -keepclassmembers,allowobfuscation class * {
     @com.alibaba.fastjson.annotation.JSONField <fields>;
 }
+
+-dontwarn com.tencent.bugly.**
+-keep public class com.tencent.bugly.**{*;}
+
+# 4) Retrofit 3 + OkHttp 4
+#    两个 jar 各自带 META-INF/proguard/*.pro，但这里仍然显式写出与本项目相关的部分：
+#    内嵌规则是否被 R8 读取取决于 AGP/R8 版本，而 R8 full mode 会把动态代理接口的
+#    引用折成 null、把未被 keep 的泛型签名剥掉，缺任何一条都是 release 静默失败。
+
+# R8 full mode 看不到 Proxy 生成的实现，必须显式保留“带 retrofit 注解方法”的接口；
+# 允许改名（路径来自注解，不依赖方法名/类名）。
+-keep,allowobfuscation interface * { @retrofit2.http.* <methods>; }
+# 继承来的 service method 同样要保。
+-keep,allowobfuscation interface * extends * { @retrofit2.http.* <methods>; }
+
+# suspend 函数的续体：R8 full mode 会剥掉未被 keep 的泛型签名，协程返回值解析依赖它。
+-keep,allowobfuscation,allowshrinking class kotlin.coroutines.Continuation
+# Response<T>/Call<T> 的 type argument 同样靠 Signature 属性还原。
+-keep,allowobfuscation,allowshrinking class retrofit2.Call
+-keep,allowobfuscation,allowshrinking class retrofit2.Response
+
+# 本项目自己的 API 接口额外保留名字（日志/崩溃栈里能直接看出是哪个接口）；
+# 注解已经是权威，名字只影响可读性，所以用 keepnames 而非 keep。
+-keepnames interface com.mmbox.xbrowser.user.data.remote.*Api
+-keepnames interface com.mmbox.xbrowser.sensor.SensorUploadApi
+
+# OkHttp：内置资源按相对路径加载，包名必须与 resources 路径一致。
+-keepnames class okhttp3.internal.publicsuffix.PublicSuffixDatabase
+
+# OkHttp 的平台探测按类名反射 JVM/可选安全提供者，宿主里都没有：
+# 只 suppress，不要 keep（keep 会把无用类打进 APK）。
+-dontwarn okhttp3.internal.platform.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**
+-dontwarn javax.annotation.**

@@ -37,7 +37,7 @@
 
         <meta-data
                 android:name="BUGLY_APPID"
-                android:value="87e2ae2bcc" />
+                android:value="dce13c965f" />
         <meta-data
                 android:name="BUGLY_APP_CHANNEL"
                 android:value="default" />

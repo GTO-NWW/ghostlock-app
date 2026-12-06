@@ -102,6 +102,7 @@ class LoginActivity : AppCompatActivity() {
                     startActivity(Intent(this@LoginActivity, DRTAMainActivity::class.java))
                     finish()
                 }.onFailure { e ->
+                    e.printStackTrace()
                     tvError.text = e.message ?: getString(R.string.login_failed)
                 }
             }

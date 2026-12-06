@@ -50,7 +50,7 @@ public final class ShellLauncher implements ILauncher {
     /**
      * 平台标识由 :drta 的 PokerPlatform 定义，这里是壳侧的一份字符串拷贝（不反向依赖）。
      */
-    private static final String PLATFORM_WPK = "we_poker_phone";
+    private static final String PLATFORM_WPK = "we_poker_android";
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
