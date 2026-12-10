@@ -1,256 +1,355 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout 
-  xmlns:android="http://schemas.android.com/apk/res/android"
-    
-  xmlns:shellApp="http://schemas.android.com/apk/res-auto"
+<!-- 牌桌详情：样式对齐 docs 原型 .topbar / .panel.table-summary / .section-title / .hand-list -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F2F2F5"
+    android:background="@color/drta_bg"
     android:fitsSystemWindows="true"
     android:orientation="vertical">
-  <RelativeLayout
+
+    <!-- .topbar: min-height 36, 返回圆钮 36 + 标题/间距 -->
+    <RelativeLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="#FFFFFF"
-        android:paddingHorizontal="10dp">
-    <ImageView
+        android:layout_height="36dp"
+        android:layout_marginHorizontal="21dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="24dp">
+
+        <ImageView
             android:id="@+id/btnBack"
             android:layout_width="36dp"
             android:layout_height="36dp"
             android:layout_centerVertical="true"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_fuel_detail_iconbtn"
             android:contentDescription="@string/back"
-            android:padding="8dp"
-            android:src="@drawable/ic_back" />
-    <TextView
+            android:padding="7dp"
+            android:src="@drawable/ic_drta_back"
+            android:tint="@color/drta_icon" />
+
+        <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_centerInParent="true"
-            android:fontFamily="sans-serif"
+            android:fontFamily="sans-serif-medium"
             android:text="@string/detail"
-            android:textColor="#303030"
-            android:textSize="18sp"
-            android:textStyle="bold" />
-  </RelativeLayout>
-  <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#E7E7E7" />
-  <androidx.cardview.widget.CardView
+            android:textColor="@color/drta_text"
+            android:textSize="17sp" />
+    </RelativeLayout>
+
+    <!-- .panel.table-summary -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="10dp"
-        android:layout_marginTop="10dp"
-        shellApp:cardCornerRadius="16dp"
-        shellApp:cardElevation="0dp">
-    <LinearLayout
+        android:layout_marginHorizontal="21dp"
+        android:background="@drawable/bg_fuel_detail_card"
+        android:orientation="vertical"
+        android:padding="15dp">
+
+        <!-- .table-identity -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="10dp"
-            android:paddingTop="12dp"
-            android:paddingBottom="10dp">
-      <LinearLayout
-                android:layout_width="match_parent"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/ivHeaderIcon"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/bg_fuel_detail_logo"
+                android:clipToOutline="true"
+                android:contentDescription="@string/club"
+                android:src="@drawable/fuel_detail_01" />
+
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:gravity="top"
-                android:orientation="horizontal">
-        <ImageView
-                    android:id="@+id/ivHeaderIcon"
-                    android:layout_width="50dp"
-                    android:layout_height="50dp"
-                    android:src="@drawable/fuel_detail_01" />
-        <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-          <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-            <TextView
-                            android:id="@+id/tvClubTitle"
-                            android:layout_width="58dp"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="sans-serif"
-                            android:gravity="end|center_vertical"
-                            android:includeFontPadding="false"
-                            android:maxLines="1"
-                            android:singleLine="true"
-                            android:text="@string/club"
-                            android:textColor="#999999"
-                            android:textSize="12sp" />
-            <TextView
-                            android:id="@+id/tvClubValue"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
-                            android:fontFamily="sans-serif"
-                            android:maxLines="1"
-                            android:textColor="#4A4A4A"
-                            android:textSize="12sp" />
-          </LinearLayout>
-          <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-            <TextView
-                            android:id="@+id/tvTableTitle"
-                            android:layout_width="58dp"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="sans-serif"
-                            android:gravity="end|center_vertical"
-                            android:includeFontPadding="false"
-                            android:maxLines="1"
-                            android:singleLine="true"
-                            android:text="@string/table_game"
-                            android:textColor="#999999"
-                            android:textSize="12sp" />
-            <TextView
-                            android:id="@+id/tvTableValue"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
-                            android:fontFamily="sans-serif"
-                            android:maxLines="1"
-                            android:textColor="#4A4A4A"
-                            android:textSize="12sp" />
-          </LinearLayout>
-          <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-            <TextView
-                            android:id="@+id/tvAccountTitle"
-                            android:layout_width="58dp"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="sans-serif"
-                            android:gravity="end|center_vertical"
-                            android:includeFontPadding="false"
-                            android:maxLines="1"
-                            android:singleLine="true"
-                            android:text="@string/account"
-                            android:textColor="#999999"
-                            android:textSize="12sp" />
-            <TextView
-                            android:id="@+id/tvAccountValue"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
-                            android:fontFamily="sans-serif"
-                            android:maxLines="1"
-                            android:textColor="#4A4A4A"
-                            android:textSize="12sp" />
-          </LinearLayout>
-        </LinearLayout>
-      </LinearLayout>
-      <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
                 android:orientation="vertical">
-        <LinearLayout
+
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="34dp"
-                    android:background="@drawable/bg_fuel_detail_summary_bar"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="10dp">
-          <TextView
-                        android:id="@+id/tvSummaryType"
-                        android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvClubTitle"
+                        android:layout_width="42dp"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif"
-                        android:textColor="#444444"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-          <ImageView
-                        android:layout_width="13dp"
-                        android:layout_height="13dp"
-                        android:layout_marginStart="14dp"
-                        android:contentDescription="@string/blind_icon"
-                        android:src="@drawable/fuel_01" />
-          <TextView
-                        android:id="@+id/tvSummaryBlind"
-                        android:layout_width="wrap_content"
+                        android:gravity="end"
+                        android:includeFontPadding="false"
+                        android:text="@string/club"
+                        android:textColor="@color/drta_muted"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="4dp"
-                        android:fontFamily="sans-serif"
-                        android:textColor="#444444"
-                        android:textSize="14sp" />
-          <ImageView
-                        android:layout_width="15dp"
-                        android:layout_height="15dp"
-                        android:layout_marginStart="14dp"
-                        android:contentDescription="@string/hand_count_icon"
-                        android:src="@drawable/fuel_02" />
-          <TextView
-                        android:id="@+id/tvSummaryHand"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="4dp"
-                        android:fontFamily="sans-serif"
-                        android:textColor="#444444"
-                        android:textSize="14sp" />
-        </LinearLayout>
-        <LinearLayout
+                        android:layout_marginStart="5dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvClubValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif"
+                            android:lineSpacingMultiplier="1.6"
+                            android:maxLines="1"
+                            android:textColor="@color/drta_text"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/tvClubIdValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif"
+                            android:lineSpacingMultiplier="1.6"
+                            android:maxLines="1"
+                            android:textColor="@color/drta_muted"
+                            android:textSize="10sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="34dp"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_fuel_detail_summary_bar"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="10dp">
-          <TextView
-                        android:id="@+id/tvSummaryFuel"
-                        android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvTableTitle"
+                        android:layout_width="42dp"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif"
-                        android:textColor="#444444"
-                        android:textSize="14sp" />
-          <TextView
-                        android:layout_width="wrap_content"
+                        android:gravity="end"
+                        android:includeFontPadding="false"
+                        android:text="@string/table_game"
+                        android:textColor="@color/drta_muted"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="18dp"
-                        android:fontFamily="sans-serif"
-                        android:text="@string/profit"
-                        android:textColor="#444444"
-                        android:textSize="14sp" />
-          <TextView
-                        android:id="@+id/tvSummaryProfit"
-                        android:layout_width="wrap_content"
+                        android:layout_marginStart="5dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvTableValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif"
+                            android:lineSpacingMultiplier="1.6"
+                            android:maxLines="1"
+                            android:textColor="@color/drta_text"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/tvTableIdValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif"
+                            android:lineSpacingMultiplier="1.6"
+                            android:maxLines="1"
+                            android:textColor="@color/drta_muted"
+                            android:textSize="10sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvAccountTitle"
+                        android:layout_width="42dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="3dp"
                         android:fontFamily="sans-serif"
-                        android:textColor="#EA5A6A"
-                        android:textSize="14sp"
-                        android:textStyle="normal" />
+                        android:gravity="end"
+                        android:includeFontPadding="false"
+                        android:text="@string/account"
+                        android:textColor="@color/drta_muted"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="5dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvAccountValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif"
+                            android:lineSpacingMultiplier="1.6"
+                            android:maxLines="1"
+                            android:textColor="@color/drta_text"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/tvAccountIdValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif"
+                            android:lineSpacingMultiplier="1.6"
+                            android:maxLines="1"
+                            android:textColor="@color/drta_muted"
+                            android:textSize="10sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
-      </LinearLayout>
+
+        <!-- .table-strip -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_fuel_detail_strip"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="10dp">
+
+            <TextView
+                android:id="@+id/tvSummaryType"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="@color/drta_text"
+                android:textSize="12sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:fontFamily="sans-serif"
+                android:text="@string/blind"
+                android:textColor="@color/drta_text"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvSummaryBlind"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:fontFamily="sans-serif"
+                android:textColor="@color/drta_text"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvSummaryHand"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:fontFamily="sans-serif"
+                android:textColor="@color/drta_text"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- .table-strip.table-result -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_fuel_detail_strip"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="10dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:text="@string/fuel"
+                android:textColor="@color/drta_text"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvSummaryFuel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="@color/drta_text"
+                android:textSize="15sp" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:text="@string/profit"
+                android:textColor="@color/drta_text"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvSummaryProfit"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="@color/drta_gold"
+                android:textSize="15sp" />
+        </LinearLayout>
     </LinearLayout>
-  </androidx.cardview.widget.CardView>
-  <androidx.recyclerview.widget.RecyclerView
+
+    <!-- .section-title -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="21dp"
+        android:layout_marginTop="24dp"
+        android:layout_marginBottom="3dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/hand_detail"
+            android:textColor="@color/drta_text"
+            android:textSize="20sp" />
+
+        <TextView
+            android:id="@+id/tvHandTotal"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif"
+            android:textColor="@color/drta_muted"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <!-- .hand-list -->
+    <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvDetail"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="2dp"
         android:layout_weight="1"
         android:clipToPadding="false"
-        android:paddingBottom="14dp" />
-  <ProgressBar
+        android:paddingHorizontal="21dp"
+        android:paddingBottom="24dp" />
+
+    <ProgressBar
         android:id="@+id/progress"
         android:layout_width="30dp"
         android:layout_height="30dp"

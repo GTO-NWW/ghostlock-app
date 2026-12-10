@@ -133,12 +133,6 @@
                         android:textColor="@color/drta_gold"
                         android:textSize="28sp" />
 
-                    <com.mmbox.xbrowser.view.DrtaChartView
-                        android:id="@+id/profitChart"
-                        android:layout_width="match_parent"
-                        android:layout_height="64dp"
-                        android:layout_marginTop="8dp" />
-
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"

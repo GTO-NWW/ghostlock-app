@@ -42,6 +42,7 @@
     <string name="network_unavailable">网络仍然不可用，请检查设置</string>
 
     <string name="change_password">修改密码</string>
+    <string name="password_rule_title">密码规则</string>
     <string name="password_rule">密码长度6~16位，必须包含数字、字母、符号至少2种或以上组合</string>
     <string name="old_password">原密码</string>
     <string name="new_password">新密码</string>
@@ -77,10 +78,11 @@
     <string name="recharge">充值</string>
     <string name="today_record">今日战绩</string>
     <string name="total_record">累计战绩</string>
-    <string name="version_format">版本号 %1$s</string>
+    <string name="version_format">版本号 %1$s(%2$s)</string>
     <string name="change_line">切换线路</string>
     <string name="fuel_record">燃油战绩</string>
     <string name="recharge_records">充值记录</string>
+    <string name="fuel_recharge">燃油充值</string>
     <string name="fuel_billing_policy">燃油计费说明</string>
     <string name="version_update">版本更新</string>
     <string name="choose_browser">请选择浏览器</string>
@@ -128,12 +130,26 @@
     <string name="hand_sequence_format">第 %1$d 手</string>
     <string name="account_format">%1$s（账号：%2$s）</string>
     <string name="account_empty">-（账号：-）</string>
+    <string name="blind">盲注</string>
+    <string name="hand_detail">手数明细</string>
+    <string name="hand_total_format">共 %1$d 手</string>
+    <string name="id_format">（ID:%1$s）</string>
+    <string name="account_id_format">（账号:%1$s）</string>
+    <string name="linked_accounts">已关联账号</string>
+    <string name="platform_count_format">%1$d 个平台</string>
+    <string name="account_linked">已关联</string>
+    <string name="player_id_format">ID · %1$s</string>
+    <string name="account_link_notice">在支持的游戏中登录后，账号会自动关联并显示在此处。</string>
 
     <string name="recharge_card">卡密充值</string>
-    <string name="enter_card_key">请输入卡密秘钥</string>
+    <string name="enter_card_key">请输入卡密密钥</string>
     <string name="enter_card_key_recharge">输入卡密进行充值</string>
     <string name="recharge_now">立即充值</string>
     <string name="purchase_card_key_hint">如果您还没有任何卡密\n您可以从线下渠道购买</string>
+    <string name="redeem_code_label">REDEEM CODE</string>
+    <string name="view_recharge_records">查看充值记录</string>
+    <string name="scan_now">扫一扫</string>
+    <string name="choose_from_album">从相册选择</string>
     <string name="recharge_failed">充值失败</string>
     <string name="card_key_invalid_or_used">卡密已使用或已失效</string>
     <string name="continue_recharge">继续充值</string>
@@ -243,7 +259,7 @@
     <string name="enter">进入</string>
     <string name="game_subtitle_wepoker">德州扑克 · 奥马哈</string>
     <string name="game_subtitle_classic">经典德州</string>
-    <string name="records_net_profit_format">%1$s净战绩</string>
+    <string name="records_net_profit_format">%1$s战绩</string>
     <string name="fuel_consumed">消耗燃油</string>
     <string name="total_hands">总手数</string>
     <string name="table_count">牌桌数</string>

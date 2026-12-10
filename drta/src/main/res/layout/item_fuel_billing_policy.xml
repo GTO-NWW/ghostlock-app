@@ -1,45 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- .rate-table 数据行：13sp，价格列 #e2c791，行底 1px 分隔线 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rowRoot"
     android:layout_width="match_parent"
-    android:layout_height="44dp"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_fuel_billing_row"
+    android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingHorizontal="8dp">
+    android:paddingHorizontal="6dp"
+    android:paddingVertical="14dp">
 
     <TextView
         android:id="@+id/tvGameType"
         android:layout_width="0dp"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:layout_weight="1.2"
         android:ellipsize="end"
+        android:fontFamily="sans-serif"
         android:gravity="center"
         android:maxLines="1"
-        android:textColor="#2F415A"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+        android:textColor="@color/drta_text"
+        android:textSize="13sp" />
 
     <TextView
         android:id="@+id/tvLimit"
         android:layout_width="0dp"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:layout_weight="1"
         android:ellipsize="end"
+        android:fontFamily="sans-serif"
         android:gravity="center"
         android:maxLines="1"
-        android:textColor="#2F415A"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+        android:textColor="@color/drta_text"
+        android:textSize="13sp" />
 
     <TextView
         android:id="@+id/tvPrice"
         android:layout_width="0dp"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:layout_weight="1"
         android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
         android:gravity="center"
         android:maxLines="1"
-        android:textColor="#244A76"
-        android:textSize="14sp"
-        android:textStyle="bold" />
-
+        android:textColor="@color/drta_table_price"
+        android:textSize="13sp" />
 </LinearLayout>

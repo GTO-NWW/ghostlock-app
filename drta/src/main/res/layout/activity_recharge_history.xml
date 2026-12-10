@@ -1,60 +1,99 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 充值记录：底部浮层（原型 .modal-bg / .modal / .record） -->
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:shellApp="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
-    android:background="@color/bg_main">
+    android:background="@android:color/transparent"
+    android:fitsSystemWindows="true">
 
-    <RelativeLayout
-        android:id="@+id/topBar"
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:paddingHorizontal="16dp"
-        android:background="#FFFFFF">
+    <!-- .modal-bg：70% 黑色遮罩，点击关闭 -->
+    <View
+        android:id="@+id/backdrop"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="#B3000000"
+        android:clickable="true"
+        android:focusable="true"
+        shellApp:layout_constraintBottom_toBottomOf="parent"
+        shellApp:layout_constraintEnd_toEndOf="parent"
+        shellApp:layout_constraintStart_toStartOf="parent"
+        shellApp:layout_constraintTop_toTopOf="parent" />
 
-        <ImageView
-            android:id="@+id/btnBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_centerVertical="true"
-            android:padding="8dp"
-            android:src="@drawable/ic_back"
-            android:contentDescription="@string/back"
-            android:background="?attr/selectableItemBackgroundBorderless" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_centerInParent="true"
-            android:text="@string/recharge_records"
-            android:textColor="#333333"
-            android:textSize="18sp"
-            android:textStyle="bold" />
-    </RelativeLayout>
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvRecords"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_below="@id/topBar"
-        android:visibility="gone" />
-
+    <!-- .modal -->
     <LinearLayout
-        android:id="@+id/llEmpty"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_centerInParent="true"
-        android:gravity="center"
+        android:id="@+id/layoutSheet"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@drawable/bg_drta_sheet"
+        android:clickable="true"
+        android:focusable="true"
         android:orientation="vertical"
-        android:visibility="visible">
+        android:paddingHorizontal="22dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="32dp"
+        shellApp:layout_constraintBottom_toBottomOf="parent"
+        shellApp:layout_constraintEnd_toEndOf="parent"
+        shellApp:layout_constraintHeight_default="wrap"
+        shellApp:layout_constraintHeight_max="620dp"
+        shellApp:layout_constraintStart_toStartOf="parent">
+
+        <View
+            android:layout_width="32dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="24dp"
+            android:background="@drawable/bg_drta_sheet_handle" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/recharge_records"
+                android:textColor="@color/drta_text"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/btnClose"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/close"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="4dp"
+                android:text="×"
+                android:textColor="#FF93949A"
+                android:textSize="23sp" />
+        </LinearLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvRecords"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:clipToPadding="false"
+            android:nestedScrollingEnabled="true"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/tvEmptyHint"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:fontFamily="sans-serif"
+            android:gravity="center"
+            android:padding="20dp"
             android:text="@string/no_recharge_records"
-            android:textColor="#999999"
-            android:textSize="14sp" />
+            android:textColor="@color/drta_pending_text"
+            android:textSize="14sp"
+            android:visibility="gone" />
     </LinearLayout>
-
-</RelativeLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>

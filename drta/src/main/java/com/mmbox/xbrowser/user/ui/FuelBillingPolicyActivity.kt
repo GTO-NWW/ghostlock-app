@@ -51,9 +51,6 @@ class FuelBillingPolicyActivity : AppCompatActivity() {
         tabContainer.removeAllViews()
         platformOptions.forEachIndexed { index, option ->
             tabContainer.addView(buildPlatformTab(option, isLast = index == platformOptions.lastIndex))
-            if (index != platformOptions.lastIndex) {
-                tabContainer.addView(buildDivider())
-            }
         }
         platformScrollView.post {
             val contentWidth = platformScrollView.width - platformScrollView.paddingLeft - platformScrollView.paddingRight
@@ -68,12 +65,12 @@ class FuelBillingPolicyActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(6))
+            setPadding(0, 0, 0, dp(13))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.MATCH_PARENT
             ).apply {
-                marginEnd = if (isLast) 0 else dp(16)
+                marginEnd = if (isLast) 0 else dp(24)
             }
             setOnClickListener {
                 if (selectedPlatform == option) return@setOnClickListener
@@ -86,19 +83,17 @@ class FuelBillingPolicyActivity : AppCompatActivity() {
 
         val title = TextView(this).apply {
             text = option.label
-            textSize = 16f
-            setTextColor(Color.parseColor("#959AA7"))
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            textSize = 13f
+            setTextColor(Color.parseColor("#929297"))
             gravity = Gravity.CENTER
             tag = "title"
         }
-        val titleWidth = title.paint.measureText(option.label).toInt() + dp(12) + 1
-        (root.layoutParams as LinearLayout.LayoutParams).width = maxOf(dp(52), titleWidth)
+        val titleWidth = title.paint.measureText(option.label).toInt() + dp(8)
 
         val underline = View(this).apply {
-            setBackgroundColor(Color.parseColor("#E9BD20"))
+            setBackgroundColor(Color.parseColor("#D6B778"))
             alpha = 0f
-            val params = LinearLayout.LayoutParams(dp(52), dp(3))
+            val params = LinearLayout.LayoutParams(maxOf(dp(28), titleWidth), dp(2))
             params.topMargin = dp(7)
             layoutParams = params
             tag = "underline"
@@ -109,29 +104,19 @@ class FuelBillingPolicyActivity : AppCompatActivity() {
         return root
     }
 
-    private fun buildDivider(): View {
-        return View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(1), dp(24)).apply {
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            setBackgroundColor(Color.parseColor("#DBDEE6"))
-        }
-    }
-
     private fun updateTabStyles() {
         for (index in 0 until tabContainer.childCount) {
             val tab = tabContainer.getChildAt(index) as? LinearLayout ?: continue
             val isSelected = tab.tag == selectedPlatform?.value
             val title = tab.findViewWithTag<TextView>("title")
             val underline = tab.findViewWithTag<View>("underline")
-            title?.setTextColor(Color.parseColor(if (isSelected) "#2A2E39" else "#9CA2AF"))
+            title?.setTextColor(Color.parseColor(if (isSelected) "#EAD2A3" else "#929297"))
             underline?.alpha = if (isSelected) 1f else 0f
         }
     }
 
     private fun loadData(platform: String) {
         val progress = findViewById<View>(R.id.progress)
-        val tableCard = findViewById<View>(R.id.layoutTableCard)
         val tableHeader = findViewById<View>(R.id.layoutTableHeader)
         val rvPolicies = findViewById<View>(R.id.rvPolicies)
         val tvNoData = findViewById<TextView>(R.id.tvNoDataCenter)
@@ -144,16 +129,10 @@ class FuelBillingPolicyActivity : AppCompatActivity() {
             tableHeader.visibility = View.VISIBLE
             rvPolicies.visibility = if (hasData) View.VISIBLE else View.GONE
             tvNoData.visibility = if (hasData) View.GONE else View.VISIBLE
-            if (hasData) {
-                tableCard.setBackgroundResource(R.drawable.bg_fuel_billing_table_card)
-            } else {
-                tableCard.setBackgroundColor(Color.TRANSPARENT)
-            }
             return
         }
 
         progress.visibility = View.VISIBLE
-        tableCard.setBackgroundResource(R.drawable.bg_fuel_billing_table_card)
         tvNoData.visibility = View.GONE
         tableHeader.visibility = View.VISIBLE
         rvPolicies.visibility = View.VISIBLE
@@ -172,17 +151,11 @@ class FuelBillingPolicyActivity : AppCompatActivity() {
                 tableHeader.visibility = View.VISIBLE
                 rvPolicies.visibility = if (hasData) View.VISIBLE else View.GONE
                 tvNoData.visibility = if (hasData) View.GONE else View.VISIBLE
-                if (hasData) {
-                    tableCard.setBackgroundResource(R.drawable.bg_fuel_billing_table_card)
-                } else {
-                    tableCard.setBackgroundColor(Color.TRANSPARENT)
-                }
             }.onFailure { e ->
                 adapter.updateData(emptyList())
                 tableHeader.visibility = View.VISIBLE
                 rvPolicies.visibility = View.GONE
                 tvNoData.visibility = View.VISIBLE
-                tableCard.setBackgroundColor(Color.TRANSPARENT)
                 val errorMsg = e.message ?: getString(R.string.load_failed)
                 if (!errorMsg.contains("计费策略不存在")) {
                     Toast.makeText(this@FuelBillingPolicyActivity, errorMsg, Toast.LENGTH_SHORT).show()
@@ -225,7 +198,6 @@ class FuelBillingPolicyActivity : AppCompatActivity() {
 
     private fun showNoData() {
         findViewById<View>(R.id.progress).visibility = View.GONE
-        findViewById<View>(R.id.layoutTableCard).setBackgroundColor(Color.TRANSPARENT)
         findViewById<View>(R.id.layoutTableHeader).visibility = View.VISIBLE
         findViewById<View>(R.id.rvPolicies).visibility = View.GONE
         findViewById<TextView>(R.id.tvNoDataCenter).visibility = View.VISIBLE

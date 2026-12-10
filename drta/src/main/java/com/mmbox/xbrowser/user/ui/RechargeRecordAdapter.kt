@@ -7,15 +7,15 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.mmbox.xbrowser.R
 import com.mmbox.xbrowser.user.data.model.RechargeRecordItem
+import java.text.DecimalFormat
 
 class RechargeRecordAdapter(private var records: List<RechargeRecordItem>) :
     RecyclerView.Adapter<RechargeRecordAdapter.ViewHolder>() {
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        val tvTime: TextView = view.findViewById(R.id.tvTime)
+        val tvRecordTitle: TextView = view.findViewById(R.id.tvRecordTitle)
         val tvAmount: TextView = view.findViewById(R.id.tvAmount)
-        val tvCardKey: TextView = view.findViewById(R.id.tvCardKey)
-        val tvChannel: TextView = view.findViewById(R.id.tvChannel)
+        val tvMeta: TextView = view.findViewById(R.id.tvMeta)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -26,15 +26,17 @@ class RechargeRecordAdapter(private var records: List<RechargeRecordItem>) :
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val item = records[position]
-        holder.tvTime.text = item.activateTime.replace("T", " ").split(".")[0]
-        holder.tvAmount.text = "¥${item.amount}"
-        holder.tvCardKey.text = if (item.activateCode.length > 8) {
-            "${item.activateCode.take(4)}****${item.activateCode.takeLast(4)}"
-        } else item.activateCode
-        holder.tvChannel.text = when (item.channel) {
-            "线下渠道" -> holder.itemView.context.getString(R.string.channel_offline)
-            else -> item.channel
-        }
+        val context = holder.itemView.context
+        val amountText = "+" + DecimalFormat("#,##0.00").format(item.amount)
+        holder.tvRecordTitle.text = context.getString(R.string.fuel_recharge)
+        holder.tvAmount.text = amountText
+        holder.tvMeta.text = listOf(
+            item.activateTime.replace("T", " ").split(".")[0],
+            when (item.channel) {
+                "线下渠道" -> context.getString(R.string.channel_offline)
+                else -> item.channel
+            }
+        ).filter { it.isNotBlank() }.joinToString(" · ")
     }
 
     override fun getItemCount() = records.size

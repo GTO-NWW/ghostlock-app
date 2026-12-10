@@ -17,7 +17,7 @@ layout.buildDirectory.set(rootProject.layout.buildDirectory.dir("app"))
 val appVersionName = rootProject.extra["ghostlockVersionName"] as String
 val appVersionCode = rootProject.extra["ghostlockVersionCode"] as Int
 
-val appName = "GhostLock"
+val appName = "DRTA2"
 
 /* L1 identity: the released applicationId is com.kmxs.reader (the business package the
  * merged APK ships as), overridable per build with -PappId=. */
@@ -74,7 +74,14 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
         debug {
+            optimization {
+                enable = true
+            }
+            vcsInfo.include = false
+            // Consumer rules travel with the :ghostlock AAR.
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName("release")
+//            signingConfig = signingConfigs.getByName("release")
         }
     }
     buildFeatures {

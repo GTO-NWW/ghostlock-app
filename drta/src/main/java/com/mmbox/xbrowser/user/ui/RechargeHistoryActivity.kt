@@ -20,9 +20,9 @@ class RechargeHistoryActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_recharge_history)
 
-        findViewById<View>(R.id.btnBack).setOnClickListener {
-            finish() // 关闭当前页面
-        }
+        findViewById<View>(R.id.btnClose).setOnClickListener { finish() }
+        // 浮层外的遮罩同样可关闭
+        findViewById<View>(R.id.backdrop).setOnClickListener { finish() }
         val recyclerView = findViewById<RecyclerView>(R.id.rvRecords)
         recyclerView.layoutManager = LinearLayoutManager(this)
 
@@ -34,11 +34,11 @@ class RechargeHistoryActivity : AppCompatActivity() {
 
     private fun loadData() {
         val rvRecords = findViewById<RecyclerView>(R.id.rvRecords)
-        val llEmpty = findViewById<View>(R.id.llEmpty)
         val tvEmptyHint = findViewById<TextView>(R.id.tvEmptyHint)
 
         lifecycleScope.launch {
             tvEmptyHint.text = getString(R.string.loading_records)
+            tvEmptyHint.visibility = View.VISIBLE
             try {
                 val repo = App.instance().consumerRepository
                 val result = repo.getRechargeHistory()
@@ -46,10 +46,10 @@ class RechargeHistoryActivity : AppCompatActivity() {
                 result.onSuccess { list ->
                     if (list.isNullOrEmpty()) {
                         rvRecords.visibility = View.GONE
-                        llEmpty.visibility = View.VISIBLE
+                        tvEmptyHint.visibility = View.VISIBLE
                         tvEmptyHint.text = getString(R.string.no_recharge_records)
                     } else {
-                        llEmpty.visibility = View.GONE
+                        tvEmptyHint.visibility = View.GONE
                         rvRecords.visibility = View.VISIBLE
                         adapter.updateData(list)
                     }

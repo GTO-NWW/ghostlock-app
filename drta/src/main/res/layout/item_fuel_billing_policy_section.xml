@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- .rate-group th：左侧分组标题行 -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tvSectionTitle"
     android:layout_width="match_parent"
-    android:layout_height="36dp"
-    android:background="#F5EED9"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_fuel_billing_section"
+    android:fontFamily="sans-serif-medium"
     android:gravity="center_vertical"
-    android:paddingHorizontal="14dp"
-    android:textColor="#8A6C20"
-    android:textSize="13sp"
-    android:textStyle="bold" />
+    android:paddingHorizontal="13dp"
+    android:paddingVertical="10dp"
+    android:textColor="@color/drta_table_section_text"
+    android:textSize="13sp" />

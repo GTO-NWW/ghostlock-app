@@ -6,6 +6,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -43,14 +44,20 @@ class FuelRecordDetailActivity : AppCompatActivity() {
                 R.drawable.fuel_detail_01
             }
         )
-        findViewById<TextView>(R.id.tvClubValue).text = "-（ID:）"
-        findViewById<TextView>(R.id.tvTableValue).text = "-（ID:）"
-        findViewById<TextView>(R.id.tvAccountValue).text = getString(R.string.account_empty)
+        findViewById<TextView>(R.id.tvClubValue).text = "-"
+        findViewById<TextView>(R.id.tvClubIdValue).text = getString(R.string.id_format, "")
+        findViewById<TextView>(R.id.tvTableValue).text = "-"
+        findViewById<TextView>(R.id.tvTableIdValue).text = getString(R.string.id_format, "")
+        findViewById<TextView>(R.id.tvAccountValue).text = "-"
+        findViewById<TextView>(R.id.tvAccountIdValue).text = getString(R.string.account_id_format, "-")
         findViewById<TextView>(R.id.tvSummaryType).text = "-"
         findViewById<TextView>(R.id.tvSummaryBlind).text = "1/2"
         findViewById<TextView>(R.id.tvSummaryHand).text = getString(R.string.hand_count_format, 0)
-        findViewById<TextView>(R.id.tvSummaryFuel).text = getString(R.string.fuel_format, decimalFormat.format(0))
-        findViewById<TextView>(R.id.tvSummaryProfit).text = decimalFormat.format(0)
+        findViewById<TextView>(R.id.tvSummaryFuel).text = decimalFormat.format(0)
+        findViewById<TextView>(R.id.tvHandTotal).text = getString(R.string.hand_total_format, 0)
+        val tvProfit = findViewById<TextView>(R.id.tvSummaryProfit)
+        tvProfit.text = decimalFormat.format(0)
+        tvProfit.setTextColor(ContextCompat.getColor(this, R.color.drta_muted))
     }
 
     private fun applyHeaderFromApi(data: com.mmbox.xbrowser.data.model.FuelRecordResponse) {
@@ -62,8 +69,9 @@ class FuelRecordDetailActivity : AppCompatActivity() {
         val clubName = data.clubName?.takeIf { it.isNotBlank() }
             ?: firstRow?.clubName?.takeIf { it.isNotBlank() }
             ?: "-"
-        findViewById<TextView>(R.id.tvClubValue).text =
-            "$clubName（ID:${if (clubId > 0) clubId else ""}）"
+        findViewById<TextView>(R.id.tvClubValue).text = clubName
+        findViewById<TextView>(R.id.tvClubIdValue).text =
+            getString(R.string.id_format, if (clubId > 0) clubId.toString() else "")
 
         val tableId = firstNonZeroLong(
             data.tableId,
@@ -72,13 +80,16 @@ class FuelRecordDetailActivity : AppCompatActivity() {
         val tableName = data.tableName?.takeIf { it.isNotBlank() }
             ?: firstRow?.tableName?.takeIf { it.isNotBlank() }
             ?: "-"
-        findViewById<TextView>(R.id.tvTableValue).text = "$tableName（ID:${if (tableId > 0) tableId else ""}）"
+        findViewById<TextView>(R.id.tvTableValue).text = tableName
+        findViewById<TextView>(R.id.tvTableIdValue).text =
+            getString(R.string.id_format, if (tableId > 0) tableId.toString() else "")
 
         val nickName = data.playerNickname?.takeIf { it.isNotBlank() }
             ?: "-"
         val playerId = data.playerId?.takeIf { it.isNotBlank() } ?: "-"
-        findViewById<TextView>(R.id.tvAccountValue).text =
-            getString(R.string.account_format, nickName, playerId)
+        findViewById<TextView>(R.id.tvAccountValue).text = nickName
+        findViewById<TextView>(R.id.tvAccountIdValue).text =
+            getString(R.string.account_id_format, playerId)
 
         findViewById<TextView>(R.id.tvSummaryType).text =
             data.gameTypeName?.takeIf { it.isNotBlank() }?.let(::localizedGameType) ?: "-"
@@ -91,18 +102,25 @@ class FuelRecordDetailActivity : AppCompatActivity() {
             ?: data.fuelRecordDetails.rows.map { it.handNumber }.maxOrNull()?.takeIf { it > 0 }
             ?: data.fuelRecordDetails.rows.size
         findViewById<TextView>(R.id.tvSummaryHand).text = getString(R.string.hand_count_format, handCount)
-        findViewById<TextView>(R.id.tvSummaryFuel).text = getString(R.string.fuel_format, decimalFormat.format(data.fuelCostTotal))
+        findViewById<TextView>(R.id.tvHandTotal).text = getString(R.string.hand_total_format, handCount)
+        findViewById<TextView>(R.id.tvSummaryFuel).text = decimalFormat.format(data.fuelCostTotal)
 
         val profit = data.profitTotal
         val tvProfit = findViewById<TextView>(R.id.tvSummaryProfit)
-        tvProfit.text = if (profit > 0) "+${decimalFormat.format(profit)}" else decimalFormat.format(profit)
-        tvProfit.setTextColor(
-            when {
-                profit > 0 -> android.graphics.Color.parseColor("#FF5252")
-                profit < 0 -> android.graphics.Color.parseColor("#00B365")
-                else -> android.graphics.Color.parseColor("#444444")
-            }
-        )
+        tvProfit.text = formatProfit(profit)
+        tvProfit.setTextColor(ContextCompat.getColor(this, profitColorRes(profit)))
+    }
+
+    private fun formatProfit(profit: Double): String {
+        return if (profit > 0) "+${decimalFormat.format(profit)}" else decimalFormat.format(profit)
+    }
+
+    private fun profitColorRes(profit: Double): Int {
+        return when {
+            profit > 0 -> R.color.drta_gold
+            profit < 0 -> R.color.drta_green
+            else -> R.color.drta_muted
+        }
     }
 
     private fun parseBigBlindLevel(raw: String?): Int? {

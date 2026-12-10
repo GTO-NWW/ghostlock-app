@@ -1,11 +1,11 @@
 package com.mmbox.xbrowser.user.ui
 
-import android.graphics.Color
 import android.view.LayoutInflater
 import android.content.Context
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.mmbox.xbrowser.R
 import com.mmbox.xbrowser.data.model.FuelRecordItem
@@ -43,11 +43,14 @@ class FuelRecordDetailAdapter(
         holder.tvFuelValue.text = decimalFormat.format(item.fuelCost)
         holder.tvProfitValue.text = if (item.profit > 0) "+${decimalFormat.format(item.profit)}" else decimalFormat.format(item.profit)
         holder.tvProfitValue.setTextColor(
-            when {
-                item.profit > 0 -> Color.parseColor("#FF5252")
-                item.profit < 0 -> Color.parseColor("#00B365")
-                else -> Color.parseColor("#666666")
-            }
+            ContextCompat.getColor(
+                holder.itemView.context,
+                when {
+                    item.profit > 0 -> R.color.drta_gold
+                    item.profit < 0 -> R.color.drta_green
+                    else -> R.color.drta_muted
+                }
+            )
         )
     }
 

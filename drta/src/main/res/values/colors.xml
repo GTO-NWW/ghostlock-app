@@ -53,6 +53,40 @@
     <color name="drta_green">#FF8ABFAC</color>
     <color name="drta_segment_bg">#FF17181A</color>
     <color name="drta_segment_active">#FF393328</color>
+    <color name="drta_strip">#FF1C1D20</color>
+    <color name="drta_icon">#FFC8C7C4</color>
+    <color name="drta_notice_bg">#0FD6B778</color>
+    <color name="drta_notice_text">#FFB6AC98</color>
+    <color name="drta_avatar_bg">#FF29241A</color>
+    <color name="drta_avatar_line">#FF8A7345</color>
+    <!-- 燃油账户 / 计费表原型扩展色 -->
+    <color name="drta_gold_faint">#FF9C8D72</color>
+    <color name="drta_tab_text">#FF929297</color>
+    <color name="drta_tab_active">#FFEAD2A3</color>
+    <color name="drta_input_bg">#FF131416</color>
+    <color name="drta_input_line">#FF494235</color>
+    <color name="drta_secondary_bg">#0AD6B778</color>
+    <color name="drta_secondary_line">#FF4C4435</color>
+    <color name="drta_primary_start">#FFEAD5A4</color>
+    <color name="drta_primary_end">#FFC6A361</color>
+    <color name="drta_primary_line">#FFE6CB93</color>
+    <color name="drta_primary_text">#FF211C12</color>
+    <color name="drta_chevron">#FF68696B</color>
+    <color name="drta_banner_line">#FF5A4A31</color>
+    <color name="drta_banner_title">#FFDFC38B</color>
+    <color name="drta_banner_text">#FFC0B9AC</color>
+    <color name="drta_table_wrap_line">#FF36322A</color>
+    <color name="drta_table_head_bg">#FF222225</color>
+    <color name="drta_table_head_text">#FFA9A9AE</color>
+    <color name="drta_table_row_bg">#FF131416</color>
+    <color name="drta_table_row_line">#FF27282A</color>
+    <color name="drta_table_price">#FFE2C791</color>
+    <color name="drta_table_section_bg">#FF2C271B</color>
+    <color name="drta_table_section_text">#FFD7BD89</color>
+    <color name="drta_table_section_line">#FF55452A</color>
+    <color name="drta_pending_text">#FFAAAAAA</color>
+    <!-- 表单错误提示（深底上的低饱和红） -->
+    <color name="drta_danger">#FFD98B7C</color>
 
     <color name="fuel_blue_start">#5856D6</color>
     <color name="fuel_blue_end">#6E6BE8</color>

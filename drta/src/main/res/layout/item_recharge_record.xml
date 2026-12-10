@@ -1,41 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:shellApp="http://schemas.android.com/apk/res-auto"
+<!-- .record：标题 + 金额，上一行说明，底部 1px 分隔线 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="16dp"
-    android:layout_marginVertical="8dp"
-    shellApp:cardCornerRadius="12dp"
-    shellApp:cardElevation="0dp"
-    shellApp:strokeWidth="1dp"
-    shellApp:strokeColor="#F0F0F0">
+    android:background="@drawable/bg_drta_record_divider"
+    android:orientation="vertical"
+    android:paddingVertical="16dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
+        android:layout_marginBottom="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginBottom="8dp">
-            <TextView android:layout_width="80dp" android:layout_height="wrap_content" android:text="@string/record_time" android:textColor="#999999"/>
-            <TextView android:id="@+id/tvTime" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="2024-05-15 14:30:25" android:textColor="#333333"/>
-        </LinearLayout>
+        <TextView
+            android:id="@+id/tvRecordTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif"
+            android:maxLines="1"
+            android:text="@string/fuel_recharge"
+            android:textColor="@color/drta_text"
+            android:textSize="16sp" />
 
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginBottom="8dp">
-            <TextView android:layout_width="80dp" android:layout_height="wrap_content" android:text="@string/record_amount" android:textColor="#999999"/>
-            <TextView android:id="@+id/tvAmount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="¥99.00" android:textColor="#00C853" android:textStyle="bold"/>
-        </LinearLayout>
-
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginBottom="8dp">
-            <TextView android:layout_width="80dp" android:layout_height="wrap_content" android:text="@string/record_card_key" android:textColor="#999999"/>
-            <TextView android:id="@+id/tvCardKey" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="KM8888****8888" android:textColor="#333333"/>
-        </LinearLayout>
-
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-            <TextView android:layout_width="80dp" android:layout_height="wrap_content" android:text="@string/record_channel" android:textColor="#999999"/>
-            <TextView android:id="@+id/tvChannel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/channel_offline" android:textColor="#333333"/>
-        </LinearLayout>
-
+        <TextView
+            android:id="@+id/tvAmount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:fontFamily="sans-serif"
+            android:textColor="@color/drta_gold"
+            android:textSize="16sp" />
     </LinearLayout>
-</com.google.android.material.card.MaterialCardView>
+
+    <TextView
+        android:id="@+id/tvMeta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif"
+        android:maxLines="2"
+        android:textColor="@color/drta_muted"
+        android:textSize="13sp" />
+</LinearLayout>

@@ -20,7 +20,6 @@ import com.mmbox.xbrowser.App
 import com.mmbox.xbrowser.R
 import com.mmbox.xbrowser.data.model.FuelRecordItem
 import com.mmbox.xbrowser.user.data.local.AppLanguageStore
-import com.mmbox.xbrowser.view.DrtaChartView
 import kotlinx.coroutines.launch
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
@@ -61,7 +60,7 @@ class RecordsFragment : Fragment() {
     private lateinit var tvPeriodTables: TextView
     private lateinit var tvSummaryTitle: TextView
     private lateinit var tvRecordCount: TextView
-    private lateinit var profitChart: DrtaChartView
+//    private lateinit var profitChart: DrtaChartView
     private lateinit var tvNoData: TextView
     private lateinit var swipeRefreshLayout: SwipeRefreshLayout
     private lateinit var recordAdapter: DrtaRecordAdapter
@@ -83,7 +82,7 @@ class RecordsFragment : Fragment() {
         tvPeriodTables = view.findViewById(R.id.tvPeriodTables)
         tvSummaryTitle = view.findViewById(R.id.tvSummaryTitle)
         tvRecordCount = view.findViewById(R.id.tvRecordCount)
-        profitChart = view.findViewById(R.id.profitChart)
+//        profitChart = view.findViewById(R.id.profitChart)
         tvNoData = view.findViewById(R.id.tvNoDataCenter)
         swipeRefreshLayout = view.findViewById(R.id.swipeRefreshRecords)
         swipeRefreshLayout.setColorSchemeColors(Color.parseColor("#D6B778"))
@@ -388,11 +387,11 @@ class RecordsFragment : Fragment() {
             cumulative += item.profit.toFloat()
             cumulative
         }
-        if (series.size >= 2) {
-            profitChart.setValues(series)
-        } else {
-            profitChart.clear()
-        }
+//        if (series.size >= 2) {
+//            profitChart.setValues(series)
+//        } else {
+//            profitChart.clear()
+//        }
     }
 
     private fun formatProfit(value: Double): String {

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  .modal {
+    background: #1a1b1e;
+    border-top: 1px solid #7a643d;
+    border-radius: 24px 24px 0 0;
+  }
+  描边要沿圆角弯下去，所以用三层：
+  1) 铺满描边色（顶部圆角 24dp）
+  2) 面板色内缩 1dp、圆角 23dp —— 与 1) 同心，描边在圆弧上始终保持 1dp
+  3) 面板色方块，从 24dp 处向下补齐 —— 盖掉圆弧以下左右两侧多出的 1dp 描边，
+     使描边只有顶部一段（含两端圆弧），不会变成整条左右边线
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#FF7A643D" />
+            <corners
+                android:topLeftRadius="24dp"
+                android:topRightRadius="24dp" />
+        </shape>
+    </item>
+    <item
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#FF1A1B1E" />
+            <corners
+                android:topLeftRadius="23dp"
+                android:topRightRadius="23dp" />
+        </shape>
+    </item>
+    <item android:top="24dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#FF1A1B1E" />
+        </shape>
+    </item>
+</layer-list>

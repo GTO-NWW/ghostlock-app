@@ -3,7 +3,6 @@ package com.mmbox.xbrowser.user.ui
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.widget.Button
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -23,7 +22,7 @@ class ChangePasswordActivity : AppCompatActivity() {
     private lateinit var etNewPassword: TextInputEditText
     private lateinit var etConfirmPassword: TextInputEditText
     private lateinit var tvError: TextView
-    private lateinit var btnSubmit: Button
+    private lateinit var btnSubmit: TextView
     private lateinit var progress: ProgressBar
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,7 +79,7 @@ class ChangePasswordActivity : AppCompatActivity() {
     }
 
     private fun showConfirmDialog(oldPassword: String, newPassword: String) {
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, R.style.DrtaDialog)
             .setTitle(R.string.change_password_confirm_title)
             .setMessage(R.string.change_password_confirm_message)
             .setNegativeButton(R.string.cancel, null)
@@ -109,7 +108,7 @@ class ChangePasswordActivity : AppCompatActivity() {
     }
 
     private fun showSuccessDialogAndRelogin() {
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, R.style.DrtaDialog)
             .setTitle(R.string.change_password_success_title)
             .setMessage(R.string.change_password_success_message)
             .setCancelable(false)
@@ -130,5 +129,6 @@ class ChangePasswordActivity : AppCompatActivity() {
     private fun setLoading(loading: Boolean) {
         progress.visibility = if (loading) View.VISIBLE else View.GONE
         btnSubmit.isEnabled = !loading
+        btnSubmit.alpha = if (loading) 0.35f else 1f
     }
 }

@@ -25,7 +25,6 @@ class FuelBillingPolicyAdapter(
         val tvGameType: TextView = view.findViewById(R.id.tvGameType)
         val tvLimit: TextView = view.findViewById(R.id.tvLimit)
         val tvPrice: TextView = view.findViewById(R.id.tvPrice)
-        val rowRoot: View = view.findViewById(R.id.rowRoot)
     }
 
     class SectionViewHolder(view: View) : ViewHolder(view) {
@@ -56,11 +55,6 @@ class FuelBillingPolicyAdapter(
             holder.tvGameType.text = localizedGameType(holder.itemView.context, item.gameType)
             holder.tvLimit.text = item.limit
             holder.tvPrice.text = item.price
-
-            val normalRowIndex = rows.subList(0, position + 1).count { !it.isSection } - 1
-            holder.rowRoot.setBackgroundResource(
-                if (normalRowIndex % 2 == 0) R.color.fuel_policy_row_even else R.color.fuel_policy_row_odd
-            )
         }
     }
 

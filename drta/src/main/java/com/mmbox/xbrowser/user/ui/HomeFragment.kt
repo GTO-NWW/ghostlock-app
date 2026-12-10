@@ -202,7 +202,7 @@ class HomeFragment : Fragment() {
 
     private fun setupVersionTag(root: View) {
         root.findViewById<TextView>(R.id.tvVersionTag).text =
-            getString(R.string.version_format, BuildConfig.VERSION_NAME)
+            getString(R.string.version_format, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
 
         val tvPoweredBy = root.findViewById<TextView>(R.id.tvPoweredBy)
         val poweredText = "Powered by DiorBrain"

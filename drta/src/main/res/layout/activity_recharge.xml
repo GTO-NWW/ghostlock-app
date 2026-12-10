@@ -1,112 +1,318 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:shellApp="http://schemas.android.com/apk/res-auto"
+<!-- 燃油账户：样式对齐原型 .topbar / .vipcard / .section-title / .redeem-input / .secondary / .primary / .listrow -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/drta_bg"
     android:fitsSystemWindows="true"
-    android:background="#FFFFFF">
+    android:orientation="vertical">
 
+    <!-- .topbar -->
     <RelativeLayout
-        android:id="@+id/topBar"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:paddingHorizontal="16dp"
-        android:background="#FFFFFF"
-        shellApp:layout_constraintTop_toTopOf="parent">
+        android:layout_height="36dp"
+        android:layout_marginHorizontal="21dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="24dp">
 
         <ImageView
             android:id="@+id/btnBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:layout_centerVertical="true"
-            android:padding="8dp"
-            android:src="@drawable/ic_back"
+            android:background="@drawable/bg_fuel_detail_iconbtn"
             android:contentDescription="@string/back"
-            android:background="?attr/selectableItemBackgroundBorderless" />
+            android:padding="7dp"
+            android:src="@drawable/ic_drta_back"
+            android:tint="@color/drta_icon" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_centerInParent="true"
-            android:text="@string/recharge_card"
-            android:textColor="#333333"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/fuel_account"
+            android:textColor="@color/drta_text"
+            android:textSize="17sp" />
     </RelativeLayout>
 
-    <LinearLayout
+    <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:orientation="vertical"
-        android:padding="40dp"
-        shellApp:layout_constraintBottom_toBottomOf="parent"
-        shellApp:layout_constraintTop_toBottomOf="@id/topBar">
-
-        <TextView
-            android:id="@+id/tvTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="@string/enter_card_key"
-            android:textColor="#333333"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:scrollbars="none">
 
         <LinearLayout
-            android:id="@+id/llInputContainer"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="24dp"
-            android:background="@drawable/bg_input_stroke"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="16dp">
-
-            <EditText
-                android:id="@+id/etCardKey"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@null"
-                android:hint="@string/enter_card_key_recharge"
-                android:maxLength="32"
-                android:inputType="textVisiblePassword"
-                android:textColor="#333333"
-                android:textSize="15sp" />
-
-            <ImageView
-                android:id="@+id/ivScan"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:padding="8dp"
-                android:src="@drawable/ic_scan_placeholder"
-                android:alpha="0.8"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true" />
-        </LinearLayout>
-
-        <Button
-            android:id="@+id/btnActivate"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="48dp"
-            android:backgroundTint="#1A1A1A"
-            android:text="@string/recharge_now"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            shellApp:cornerRadius="16dp" />
-
-        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="60dp"
-            android:gravity="center"
-            android:lineSpacingExtra="4dp"
-            android:text="@string/purchase_card_key_hint"
-            android:textColor="#999999"
-            android:textSize="14sp" />
-    </LinearLayout>
+            android:orientation="vertical"
+            android:paddingHorizontal="21dp"
+            android:paddingBottom="24dp">
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+            <!-- .vipcard -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_drta_vip_card"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif"
+                    android:text="@string/available_fuel"
+                    android:textColor="@color/drta_muted"
+                    android:textSize="13sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginBottom="14dp"
+                    android:gravity="bottom"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvFuelBalance"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="serif"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.028"
+                        android:textColor="@color/drta_gold_pale"
+                        android:textSize="36sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:fontFamily="sans-serif"
+                        android:letterSpacing="0.08"
+                        android:text="@string/fuel_unit"
+                        android:textColor="@color/drta_gold_faint"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/btnRechargeHistory"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:fontFamily="sans-serif"
+                    android:paddingVertical="4dp"
+                    android:text="@string/view_recharge_records"
+                    android:textColor="@color/drta_gold"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <!-- .section-title -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="30dp"
+                android:layout_marginBottom="13dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/recharge_card"
+                    android:textColor="@color/drta_text"
+                    android:textSize="20sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif"
+                    android:text="@string/redeem_code_label"
+                    android:textColor="@color/drta_muted"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:text="@string/enter_card_key"
+                android:textColor="@color/drta_pending_text"
+                android:textSize="13sp" />
+
+            <!-- .redeem-input -->
+            <LinearLayout
+                android:id="@+id/llInputContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_fuel_detail_input"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="15dp"
+                android:paddingEnd="10dp"
+                android:paddingVertical="3dp">
+
+                <EditText
+                    android:id="@+id/etCardKey"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:fontFamily="sans-serif"
+                    android:hint="@string/enter_card_key_recharge"
+                    android:importantForAutofill="no"
+                    android:inputType="textVisiblePassword"
+                    android:maxLength="32"
+                    android:paddingVertical="16dp"
+                    android:textColor="@color/drta_text"
+                    android:textColorHint="@color/drta_muted_deep"
+                    android:textSize="15sp" />
+
+                <ImageView
+                    android:id="@+id/ivScan"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:contentDescription="@string/scan"
+                    android:focusable="true"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_scan_placeholder"
+                    android:tint="@color/drta_gold" />
+            </LinearLayout>
+
+            <!-- .redeem-options -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/btnScan"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_fuel_detail_secondary"
+                    android:gravity="center"
+                    android:orientation="horizontal"
+                    android:paddingVertical="12dp"
+                    android:paddingHorizontal="6dp">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="5dp"
+                        android:contentDescription="@string/scan"
+                        android:src="@drawable/ic_scan_placeholder"
+                        android:tint="@color/drta_gold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif"
+                        android:text="@string/scan_now"
+                        android:textColor="@color/drta_gold"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <Space
+                    android:layout_width="10dp"
+                    android:layout_height="1dp" />
+
+                <LinearLayout
+                    android:id="@+id/btnAlbum"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_fuel_detail_secondary"
+                    android:gravity="center"
+                    android:orientation="horizontal"
+                    android:paddingVertical="12dp"
+                    android:paddingHorizontal="6dp">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="5dp"
+                        android:contentDescription="@string/choose_from_gallery"
+                        android:src="@drawable/ic_drta_phone"
+                        android:tint="@color/drta_gold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif"
+                        android:text="@string/choose_from_album"
+                        android:textColor="@color/drta_gold"
+                        android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- .primary.full -->
+            <TextView
+                android:id="@+id/btnActivate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:background="@drawable/bg_fuel_detail_primary"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:paddingVertical="13dp"
+                android:paddingHorizontal="16dp"
+                android:text="@string/recharge_now"
+                android:textColor="@color/drta_primary_text"
+                android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:lineSpacingMultiplier="1.9"
+                android:text="@string/purchase_card_key_hint"
+                android:textColor="@color/drta_muted"
+                android:textSize="13sp" />
+
+            <!-- .panel > .listrow -->
+            <LinearLayout
+                android:id="@+id/itemBillingPolicy"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:background="@drawable/bg_fuel_detail_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="17dp">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginEnd="10dp"
+                    android:contentDescription="@string/fuel_billing_policy"
+                    android:src="@drawable/ic_drta_billing"
+                    android:tint="@color/drta_gold" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif"
+                    android:text="@string/fuel_billing_policy"
+                    android:textColor="@color/drta_text"
+                    android:textSize="14sp" />
+
+                <ImageView
+                    android:layout_width="19dp"
+                    android:layout_height="19dp"
+                    android:contentDescription="@string/fuel_billing_policy"
+                    android:src="@drawable/ic_drta_chevron"
+                    android:tint="@color/drta_chevron" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

@@ -2,10 +2,8 @@ package com.mmbox.xbrowser.user.ui
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.view.inputmethod.InputMethodManager
-import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.Toast
@@ -19,12 +17,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
 import android.graphics.BitmapFactory
 import android.view.View
+import android.widget.TextView
 import com.google.zxing.common.HybridBinarizer
+import java.text.DecimalFormat
 
 class RechargeActivity : AppCompatActivity() {
 
     private lateinit var etCardKey: EditText
-    private lateinit var btnActivate: Button
+    private lateinit var btnActivate: TextView
+    private val decimalFormat = DecimalFormat("#,##0.00")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,18 +43,25 @@ class RechargeActivity : AppCompatActivity() {
             val code = etCardKey.text.toString().trim()
             handleActivation(code)
         }
-        // 扫码逻辑
-        findViewById<ImageView>(R.id.ivScan).setOnClickListener {
-            val options = arrayOf(getString(R.string.choose_from_gallery), getString(R.string.scan))
-            androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle(R.string.choose_action)
-                .setItems(options) { dialog, which: Int ->
-                    when (which) {
-                        0 -> openGallery()      // 对应 "相册选择"
-                        1 -> startCameraScan()  // 对应 "相机扫码"
-                    }
-                }
-                .show()
+        // 输入框内的扫码按钮与「扫一扫」按钮走同一路径
+        findViewById<ImageView>(R.id.ivScan).setOnClickListener { startCameraScan() }
+        findViewById<View>(R.id.btnScan).setOnClickListener { startCameraScan() }
+        findViewById<View>(R.id.btnAlbum).setOnClickListener { openGallery() }
+        findViewById<View>(R.id.btnRechargeHistory).setOnClickListener {
+            startActivity(Intent(this, RechargeHistoryActivity::class.java))
+        }
+        findViewById<View>(R.id.itemBillingPolicy).setOnClickListener {
+            startActivity(Intent(this, FuelBillingPolicyActivity::class.java))
+        }
+        loadFuelBalance()
+    }
+
+    private fun loadFuelBalance() {
+        val tvBalance = findViewById<TextView>(R.id.tvFuelBalance)
+        lifecycleScope.launch {
+            App.instance().consumerRepository.getMainData().onSuccess { data ->
+                tvBalance.text = decimalFormat.format(data.fuelBalance ?: 0f)
+            }
         }
     }
 
@@ -126,7 +134,7 @@ class RechargeActivity : AppCompatActivity() {
         // 开始激活时候禁用按钮 + 修改文字, 防抖处理, 避免一些煞...心急的用户多次点击.
         btnActivate.isEnabled = false
         btnActivate.text = getString(R.string.recharge_activating)
-        btnActivate.setBackgroundColor(Color.GRAY)
+        btnActivate.alpha = 0.35f
         hideKeyboard()
 
         // 3. 发起请求
@@ -155,7 +163,7 @@ class RechargeActivity : AppCompatActivity() {
             // 恢复按钮状态
             btnActivate.isEnabled = true
             btnActivate.text = getString(R.string.recharge_now)
-            btnActivate.setBackgroundColor(Color.BLACK)
+            btnActivate.alpha = 1f
         }
     }
 

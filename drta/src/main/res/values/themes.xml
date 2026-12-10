@@ -86,8 +86,23 @@
         <item name="android:textStyle">bold</item>
     </style>
 
+    <!-- DRTA 深色对话框（确认/提示），与页面面板同色 -->
+    <style name="DrtaDialog" parent="Theme.Material3.Dark.Dialog.Alert">
+        <item name="colorSurface">@color/drta_panel</item>
+        <item name="colorSurfaceContainerHigh">@color/drta_panel</item>
+        <item name="colorOnSurface">@color/drta_text</item>
+        <item name="colorOnSurfaceVariant">@color/drta_muted</item>
+        <item name="colorPrimary">@color/drta_gold</item>
+        <item name="colorOnPrimary">@color/drta_primary_text</item>
+        <item name="android:textColorPrimary">@color/drta_text</item>
+        <item name="android:textColorSecondary">@color/drta_muted</item>
+    </style>
+
     <style name="BottomDialogStyle" parent="Theme.Design.Light.BottomSheetDialog">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowFrame">@null</item>
+        <!-- 原型 .modal-bg：rgba(0,0,0,.6) 遮罩 -->
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.6</item>
     </style>
 </resources>

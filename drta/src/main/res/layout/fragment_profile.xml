@@ -27,14 +27,6 @@
                 android:text="@string/tab_profile"
                 android:textColor="@color/drta_text"
                 android:textSize="19sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:letterSpacing="0.16"
-                android:text="@string/black_label"
-                android:textColor="@color/drta_muted"
-                android:textSize="10sp" />
         </LinearLayout>
 
         <!-- 用户信息 -->
